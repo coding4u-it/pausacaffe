@@ -73,7 +73,7 @@
     }).format(new Date());
 
   async function aggiorna() {
-    const risposta = await fetch("/api/summary");
+    const risposta = await fetch("/pausacaffe/api/summary");
     const dati = await risposta.json();
 
     document.getElementById("normale").textContent = dati.normale;
@@ -104,7 +104,7 @@
     stato.textContent = "Salvataggio…";
 
     try {
-      const risposta = await fetch("/api/coffee", {
+      const risposta = await fetch("/pausacaffe/api/coffee", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tipo })

@@ -74,6 +74,6 @@ class Handler(SimpleHTTPRequestHandler):
 
         self.send_json({"ok": True}, 201)
 
-print("App disponibile su http://localhost:8000")
+print("PausaCaffè disponibile su http://localhost:8000")
 ThreadingHTTPServer(("0.0.0.0", 8000), Handler).serve_forever()
 

@@ -10,11 +10,17 @@ ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 TZ = ZoneInfo("Europe/Rome")   # <-- BUG 1 risolto
 
+from dotenv import load_dotenv
+import os
+
+# Carica .env dalla directory corrente di app.py
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 DB_CONFIG = {
-    "host": "localhost",
-    "user": "pevomjt_pausacaffe_user",
-    "password": "4QFv2N~@bgkjl8ba",
-    "database": "pevomjt_in4matika_pausacaffe",
+    "host": os.getenv("DB_HOST", "localhost"),
+    "user": os.getenv("DB_USER"),
+    "password": os.getenv("DB_PASSWORD"),
+    "database": os.getenv("DB_NAME"),
     "charset": "utf8mb4",
     "cursorclass": pymysql.cursors.DictCursor,
     "autocommit": True,

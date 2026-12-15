@@ -1,0 +1,143 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #e9e4dc;
+  color: #2b2b2b;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.contenitore {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* Intestazione */
+.intestazione h1 {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.data {
+  font-size: 1rem;
+  color: #6b6b6b;
+  margin-top: .25rem;
+}
+
+/* Card generiche */
+.card {
+  background: #f6f3ee;
+  border-radius: 16px;
+  padding: 1.5rem 1.25rem;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  text-align: center;
+}
+
+/* Totale */
+.card.totale h2 {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #555;
+}
+
+.numero-grande {
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
+  margin: .5rem 0;
+}
+
+.dettaglio {
+  font-size: .95rem;
+  color: #666;
+}
+
+/* Riga bottoni */
+.riga-bottoni {
+  display: flex;
+  gap: 1rem;
+}
+
+.colonna {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .75rem;
+  background: #f6f3ee;
+  border-radius: 16px;
+  padding: 1.25rem 1rem;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+
+.label-tipo {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #333;
+}
+
+.btn-segna {
+  width: 100%;
+  padding: .75rem 1rem;
+  border: none;
+  border-radius: 12px;
+  background: #d9c7b8;
+  color: #2b2b2b;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease;
+}
+
+.btn-segna:hover {
+  background: #cbb6a4;
+}
+
+.btn-segna:active {
+  transform: scale(.97);
+}
+
+/* Recenti */
+.card.recenti {
+  text-align: left;
+}
+
+.card.recenti h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: .75rem;
+}
+
+.lista-recenti {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+}
+
+.lista-recenti li {
+  font-size: .95rem;
+  color: #444;
+}
+
+.lista-recenti li::before {
+  content: "•";
+  margin-right: .5rem;
+  color: #999;
+}
+
+.errore {
+  margin-top: .75rem;
+  font-size: .9rem;
+  color: #b00020;
+}

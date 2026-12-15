@@ -1,38 +1,49 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
-import sqlite3
 
 from flask import Flask, jsonify, request, send_from_directory
+import sys
+import pymysql
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
-DB = ROOT / "caffe.db"
-TZ = ZoneInfo("Europe/Rome")  # Cambiala se l'ufficio usa un altro fuso orario.
+TZ = ZoneInfo("Europe/Rome")   # <-- BUG 1 risolto
+
+DB_CONFIG = {
+    "host": "localhost",
+    "user": "pevomjt_pausacaffe_user",
+    "password": "4QFv2N~@bgkjl8ba",
+    "database": "pevomjt_in4matika_pausacaffe",
+    "charset": "utf8mb4",
+    "cursorclass": pymysql.cursors.DictCursor,
+    "autocommit": True,
+}
+
+def connect_db():
+    return pymysql.connect(**DB_CONFIG)
 
 app = Flask(__name__)
 
-def connect_db():
-    return sqlite3.connect(DB, timeout=10)
+# Creazione tabella all'avvio
+with connect_db() as conn:
+    with conn.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS coffees (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                kind ENUM('normale', 'decaffeinato') NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
 
 def get_today_window_utc():
     now = datetime.now(TZ)
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end = start + timedelta(days=1)
-
-    start_utc = start.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    end_utc = end.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # <-- BUG 2 risolto: formato MySQL
+    start_utc = start.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    end_utc = end.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     return start_utc, end_utc
-
-with connect_db() as conn:
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS coffees (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            kind TEXT NOT NULL CHECK(kind IN ('normale', 'decaffeinato')),
-            created_at TEXT NOT NULL
-                DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
-        )
-    """)
 
 @app.get("/")
 def home():
@@ -43,35 +54,41 @@ def summary():
     start, end = get_today_window_utc()
 
     with connect_db() as conn:
-        normal, decaf = conn.execute("""
-            SELECT
-                SUM(CASE WHEN kind = 'normale' THEN 1 ELSE 0 END),
-                SUM(CASE WHEN kind = 'decaffeinato' THEN 1 ELSE 0 END)
-            FROM coffees
-            WHERE created_at >= ? AND created_at < ?
-        """, (start, end)).fetchone()
+        with conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    SUM(CASE WHEN kind = 'normale' THEN 1 ELSE 0 END) AS normal,
+                    SUM(CASE WHEN kind = 'decaffeinato' THEN 1 ELSE 0 END) AS decaf
+                FROM coffees
+                WHERE created_at >= %s AND created_at < %s
+            """, (start, end))
+            row = cur.fetchone()
+            normal = row["normal"] or 0 if row else 0
+            decaf = row["decaf"] or 0 if row else 0
 
-        recent = conn.execute("""
-            SELECT kind, created_at
-            FROM coffees
-            WHERE created_at >= ? AND created_at < ?
-            ORDER BY id DESC
-            LIMIT 8
-        """, (start, end)).fetchall()
+            cur.execute("""
+                SELECT kind, created_at
+                FROM coffees
+                WHERE created_at >= %s AND created_at < %s
+                ORDER BY id DESC
+                LIMIT 8
+            """, (start, end))
+            recent = cur.fetchall()
 
     items = []
-    for kind, created_at in recent:
-        utc_time = datetime.strptime(
-            created_at, "%Y-%m-%dT%H:%M:%SZ"
-        ).replace(tzinfo=timezone.utc)
+    for r in recent:
+        created = r["created_at"]
+        if isinstance(created, str):
+            created = datetime.strptime(created, "%Y-%m-%d %H:%M:%S")
+        utc_time = created.replace(tzinfo=timezone.utc)
         items.append({
-            "tipo": kind,
+            "tipo": r["kind"],
             "ora": utc_time.astimezone(TZ).strftime("%H:%M")
         })
 
     return jsonify({
-        "normale": normal or 0,
-        "decaffeinato": decaf or 0,
+        "normale": normal,
+        "decaffeinato": decaf,
         "recenti": items
     })
 
@@ -84,7 +101,10 @@ def add_coffee():
         return jsonify({"errore": "Tipo non valido"}), 400
 
     with connect_db() as conn:
-        conn.execute("INSERT INTO coffees (kind) VALUES (?)", (kind,))
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO coffees (kind) VALUES (%s)",
+                (kind,)
+            )
 
     return jsonify({"ok": True}), 201
-

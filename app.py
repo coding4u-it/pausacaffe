@@ -71,6 +71,7 @@ def load_user(user_id):
                     (user_id,),
                 )
                 row = cur.fetchone()
+        print(f"load_user id={user_id!r} found={bool(row)}", file=sys.stderr, flush=True)
         if not row:
             return None
         return User(row["id"], row["username"], row["password_hash"], row["is_active"])
@@ -133,6 +134,7 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        print(f"LOGIN attempt user={username!r}", file=sys.stderr, flush=True)
 
         row = None
         try:
@@ -143,13 +145,27 @@ def login():
                         (username,),
                     )
                     row = cur.fetchone()
+            print(f"LOGIN row found={bool(row)}", file=sys.stderr, flush=True)
         except Exception as e:
-            print(f"login db error: {e}", file=sys.stderr, flush=True)
+            print(f"LOGIN db error: {e}", file=sys.stderr, flush=True)
 
-        if row and row["is_active"] and check_password_hash(row["password_hash"], password):
-            user = User(row["id"], row["username"], row["password_hash"], row["is_active"])
-            login_user(user, remember=True)
-            return redirect(url_for("home"))
+        if row:
+            print(
+                f"LOGIN is_active={row['is_active']} hash_prefix={row['password_hash'][:20]!r}",
+                file=sys.stderr, flush=True,
+            )
+            try:
+                ok = check_password_hash(row["password_hash"], password)
+                print(f"LOGIN check={ok}", file=sys.stderr, flush=True)
+            except Exception as e:
+                print(f"LOGIN check error: {e}", file=sys.stderr, flush=True)
+                ok = False
+
+            if ok and row["is_active"]:
+                user = User(row["id"], row["username"], row["password_hash"], row["is_active"])
+                login_user(user, remember=True)
+                print("LOGIN SUCCESS", file=sys.stderr, flush=True)
+                return redirect(url_for("home"))
 
         errore = "Credenziali errate"
 

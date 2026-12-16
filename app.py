@@ -35,16 +35,15 @@ def connect_db():
 # === UNICA istanza di Flask ===
 app = Flask(__name__)
 
-# Sessione
-app.config["SECRET_KEY"] = "cambia-questa-chiave-con-una-lunga-e-casuale"
-app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session"
+app.config["SECRET_KEY"] = "pausacaffe-secret-key-fissa-2026-xyz"
+app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session_v2"
 app.config["SESSION_COOKIE_PATH"] = "/"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-# Flask-Login
 login_manager = LoginManager()
 login_manager.login_view = "login"
+login_manager.session_protection = None 
 login_manager.init_app(app)
 
 class User(UserMixin):
@@ -52,6 +51,21 @@ class User(UserMixin):
         self.id = id
         self.username = username
         self.password_hash = password_hash
+
+    def get_id(self):
+        return str(self.id)
+
+    @property
+    def is_authenticated(self):
+        return True
+
+    @property
+    def is_active(self):
+        return True
+
+    @property
+    def is_anonymous(self):
+        return False
 
 USERS = {
     "1": User("1", "admin", generate_password_hash("test1234"))

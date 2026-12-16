@@ -12,8 +12,16 @@
     <header class="intestazione">
       <h1>☕ PausaCaffè</h1>
       <p id="data-oggi" class="data"></p>
-      <a href="/pausacaffe/logout" class="logout">Esci</a>
+      <a href="{{ url_for('logout') }}" class="logout">Esci ({{ current_user.username }})</a>
     </header>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for m in messages %}
+          <p class="successo">{{ m }}</p>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
 
     <section class="card totale">
       <h2>Totale di oggi</h2>
@@ -38,11 +46,24 @@
       <p id="messaggio-errore" class="errore" hidden>Non sono riuscito a salvare. Riprova.</p>
     </section>
 
+    {% if is_admin %}
+    <section class="card admin">
+      <h3>Amministrazione</h3>
+      <p>Registrazione nuovi utenti: <strong>{{ "Aperta" if registration_enabled else "Chiusa" }}</strong></p>
+      <form method="POST" action="{{ url_for('admin_toggle_registration') }}" class="form-login">
+        <input type="hidden" name="enabled" value="{{ '0' if registration_enabled else '1' }}">
+        <button type="submit" class="btn-segna">
+          {{ "Disabilita registrazione" if registration_enabled else "Abilita registrazione" }}
+        </button>
+      </form>
+    </section>
+    {% endif %}
+
   </main>
 
   <script>
-  window.API_BASE = "{{ url_for('home') }}".replace(/\/$/, '');
+    window.API_BASE = "{{ url_for('home') }}".replace(/\/$/, '');
   </script>
-<script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

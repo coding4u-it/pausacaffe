@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registrati · PausaCaffè</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="contenitore">
+    <section class="card totale">
+      <h2>☕ PausaCaffè</h2>
+      <h3>Registrazione</h3>
+
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          {% for m in messages %}
+            <p class="successo">{{ m }}</p>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% if not registration_enabled %}
+        <p class="errore">Le registrazioni sono attualmente chiuse.</p>
+        <p><a href="{{ url_for('login') }}">Torna al login</a></p>
+      {% else %}
+        {% if errore %}
+          <p class="errore">{{ errore }}</p>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('register') }}" class="form-login">
+          <input type="text" name="username" placeholder="Username" required autofocus>
+          <input type="password" name="password" placeholder="Password (min 6 caratteri)" required>
+          <input type="password" name="password2" placeholder="Conferma password" required>
+          <button type="submit" class="btn-segna">Crea account</button>
+        </form>
+
+        <p><a href="{{ url_for('login') }}">Hai già un account? Accedi</a></p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

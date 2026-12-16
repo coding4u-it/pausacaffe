@@ -2,9 +2,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import os
+import re
 import sys
 
-from flask import Flask, jsonify, request, render_template, redirect, url_for
+from flask import (
+    Flask, jsonify, request, render_template, redirect,
+    url_for, abort, flash
+)
 from flask_login import (
     LoginManager, UserMixin, login_user,
     logout_user, login_required, current_user
@@ -17,13 +21,13 @@ ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 TZ = ZoneInfo("Europe/Rome")
 
-load_dotenv(ROOT / ".env", override=True)
+load_dotenv(ROOT / ".env")
 
 DB_CONFIG = {
-    "host": os.getenv("PAUSACAFFE_DB_HOST", "localhost"),
-    "user": os.getenv("PAUSACAFFE_DB_USER"),
-    "password": os.getenv("PAUSACAFFE_DB_PASSWORD"),
-    "database": os.getenv("PAUSACAFFE_DB_NAME"),
+    "host": os.getenv("PAUSACAFFE_DB_HOST") or os.getenv("DB_HOST", "localhost"),
+    "user": os.getenv("PAUSACAFFE_DB_USER") or os.getenv("DB_USER"),
+    "password": os.getenv("PAUSACAFFE_DB_PASSWORD") or os.getenv("DB_PASSWORD"),
+    "database": os.getenv("PAUSACAFFE_DB_NAME") or os.getenv("DB_NAME"),
     "charset": "utf8mb4",
     "cursorclass": pymysql.cursors.DictCursor,
     "autocommit": True,
@@ -35,7 +39,7 @@ def connect_db():
 app = Flask(__name__)
 
 # Sessione
-app.config["SECRET_KEY"] = "pausacaffe-secret-key-fissa-2026-xyz"  # cambiala con una stringa lunga e casuale
+app.config["SECRET_KEY"] = "pausacaffe-secret-key-fissa-2026-xyz"
 app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session_v2"
 app.config["SESSION_COOKIE_PATH"] = "/"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -48,11 +52,12 @@ login_manager.session_protection = None
 login_manager.init_app(app)
 
 class User(UserMixin):
-    def __init__(self, id, username, password_hash, active=True):
+    def __init__(self, id, username, password_hash, active=True, is_admin=False):
         self.id = str(id)
         self.username = username
         self.password_hash = password_hash
         self._active = bool(active)
+        self.is_admin = bool(is_admin)
 
     def get_id(self):
         return self.id
@@ -67,24 +72,52 @@ def load_user(user_id):
         with connect_db() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, username, password_hash, is_active FROM users WHERE id = %s",
+                    "SELECT id, username, password_hash, is_active, is_admin "
+                    "FROM users WHERE id = %s",
                     (user_id,),
                 )
                 row = cur.fetchone()
         if not row:
             return None
-        return User(row["id"], row["username"], row["password_hash"], row["is_active"])
+        return User(
+            row["id"], row["username"], row["password_hash"],
+            row["is_active"], row["is_admin"]
+        )
     except Exception as e:
         print(f"load_user error: {e}", file=sys.stderr, flush=True)
         return None
-    
+
 @login_manager.unauthorized_handler
 def unauthorized():
     if request.path.startswith("/api/"):
         return jsonify({"errore": "Non autenticato"}), 401
     return redirect(url_for("login"))
 
-# Creazione tabelle + bootstrap admin
+def is_registration_enabled():
+    try:
+        with connect_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT `value` FROM settings WHERE `key` = %s",
+                    ("registration_enabled",),
+                )
+                row = cur.fetchone()
+                return bool(row and row["value"] == "1")
+    except Exception as e:
+        print(f"settings read error: {e}", file=sys.stderr, flush=True)
+        return False
+
+def set_registration_enabled(enabled: bool):
+    val = "1" if enabled else "0"
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO settings (`key`, `value`) VALUES ('registration_enabled', %s) "
+                "ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)",
+                (val,),
+            )
+
+# --- Migrazioni tabelle + bootstrap ---
 with connect_db() as conn:
     with conn.cursor() as cur:
         cur.execute("""
@@ -94,27 +127,57 @@ with connect_db() as conn:
                 created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
+
         cur.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id INT AUTO_INCREMENT PRIMARY KEY,
                 username VARCHAR(64) NOT NULL UNIQUE,
                 password_hash VARCHAR(255) NOT NULL,
                 is_active TINYINT(1) NOT NULL DEFAULT 1,
+                is_admin TINYINT(1) NOT NULL DEFAULT 0,
                 created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
+
+        # Aggiunge is_admin se la tabella esisteva già senza la colonna
+        cur.execute("SHOW COLUMNS FROM users LIKE 'is_admin'")
+        if not cur.fetchone():
+            cur.execute(
+                "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) "
+                "NOT NULL DEFAULT 0 AFTER is_active"
+            )
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS settings (
+                `key` VARCHAR(64) PRIMARY KEY,
+                `value` VARCHAR(255) NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        # Registrazione chiusa di default
+        cur.execute(
+            "INSERT IGNORE INTO settings (`key`, `value`) "
+            "VALUES ('registration_enabled', '0')"
+        )
+
+        # Garantisce che l'admin esistente abbia is_admin = 1
+        admin_env = os.getenv("ADMIN_USER") or "admin"
+        cur.execute(
+            "UPDATE users SET is_admin = 1 WHERE username = %s",
+            (admin_env,),
+        )
+
         cur.execute("SELECT COUNT(*) AS c FROM users")
         users_count = cur.fetchone()["c"]
-
-        admin_user = os.getenv("ADMIN_USER")
         admin_pass = os.getenv("ADMIN_PASSWORD")
 
-        if users_count == 0 and admin_user and admin_pass:
+        if users_count == 0 and admin_env and admin_pass:
             cur.execute(
-                "INSERT INTO users (username, password_hash) VALUES (%s, %s)",
-                (admin_user, generate_password_hash(admin_pass)),
+                "INSERT INTO users (username, password_hash, is_active, is_admin) "
+                "VALUES (%s, %s, 1, 1)",
+                (admin_env, generate_password_hash(admin_pass, method="pbkdf2:sha256")),
             )
-            print(f"Creato utente iniziale '{admin_user}' da .env", file=sys.stderr, flush=True)
+            print(f"Creato utente iniziale '{admin_env}' da .env", file=sys.stderr, flush=True)
 
 def get_today_window_utc():
     now = datetime.now(TZ)
@@ -133,48 +196,93 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        print(f"LOGIN attempt user={username!r}", file=sys.stderr, flush=True)
 
         row = None
         try:
             with connect_db() as conn:
                 with conn.cursor() as cur:
-                    cur.execute("SELECT DATABASE() AS db")
-                    print(f"LOGIN db={cur.fetchone()}", file=sys.stderr, flush=True)
-
-                    cur.execute("SELECT id, username, is_active FROM users")
-                    print(f"LOGIN users={cur.fetchall()}", file=sys.stderr, flush=True)
-
                     cur.execute(
-                        "SELECT id, username, password_hash, is_active FROM users WHERE username = %s",
+                        "SELECT id, username, password_hash, is_active, is_admin "
+                        "FROM users WHERE username = %s",
                         (username,),
                     )
                     row = cur.fetchone()
-            print(f"LOGIN row found={bool(row)}", file=sys.stderr, flush=True)
         except Exception as e:
-            print(f"LOGIN db error: {e}", file=sys.stderr, flush=True)
+            print(f"login db error: {e}", file=sys.stderr, flush=True)
 
-        if row:
-            print(
-                f"LOGIN is_active={row['is_active']} hash_prefix={row['password_hash'][:20]!r}",
-                file=sys.stderr, flush=True,
+        if row and row["is_active"] and check_password_hash(row["password_hash"], password):
+            user = User(
+                row["id"], row["username"], row["password_hash"],
+                row["is_active"], row["is_admin"]
             )
-            try:
-                ok = check_password_hash(row["password_hash"], password)
-                print(f"LOGIN check={ok}", file=sys.stderr, flush=True)
-            except Exception as e:
-                print(f"LOGIN check error: {e}", file=sys.stderr, flush=True)
-                ok = False
-
-            if ok and row["is_active"]:
-                user = User(row["id"], row["username"], row["password_hash"], row["is_active"])
-                login_user(user, remember=True)
-                print("LOGIN SUCCESS", file=sys.stderr, flush=True)
-                return redirect(url_for("home"))
+            login_user(user, remember=True)
+            return redirect(url_for("home"))
 
         errore = "Credenziali errate"
 
-    return render_template("login.html", errore=errore)
+    return render_template(
+        "login.html",
+        errore=errore,
+        registration_enabled=is_registration_enabled(),
+    )
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if current_user.is_authenticated:
+        return redirect(url_for("home"))
+
+    if not is_registration_enabled():
+        return render_template(
+            "register.html",
+            registration_enabled=False,
+            errore=None,
+        )
+
+    errore = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        password2 = request.form.get("password2", "")
+
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", username):
+            errore = "Username non valido (3-32 caratteri: lettere, numeri, _ . -)"
+        elif len(password) < 6:
+            errore = "La password deve avere almeno 6 caratteri"
+        elif password != password2:
+            errore = "Le password non coincidono"
+        else:
+            try:
+                with connect_db() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT id FROM users WHERE username = %s",
+                            (username,),
+                        )
+                        if cur.fetchone():
+                            errore = "Username già in uso"
+                        else:
+                            pwd_hash = generate_password_hash(
+                                password, method="pbkdf2:sha256"
+                            )
+                            cur.execute(
+                                "INSERT INTO users (username, password_hash, is_active, is_admin) "
+                                "VALUES (%s, %s, 1, 0)",
+                                (username, pwd_hash),
+                            )
+                if not errore:
+                    flash("Registrazione completata. Ora puoi accedere.")
+                    return redirect(url_for("login"))
+            except pymysql.err.IntegrityError:
+                errore = "Username già in uso"
+            except Exception as e:
+                print(f"register error: {e}", file=sys.stderr, flush=True)
+                errore = "Errore durante la registrazione"
+
+    return render_template(
+        "register.html",
+        registration_enabled=True,
+        errore=errore,
+    )
 
 @app.route("/logout")
 @login_required
@@ -185,7 +293,24 @@ def logout():
 @app.get("/")
 @login_required
 def home():
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        is_admin=current_user.is_admin,
+        registration_enabled=is_registration_enabled(),
+    )
+
+@app.post("/admin/toggle-registration")
+@login_required
+def admin_toggle_registration():
+    if not current_user.is_admin:
+        abort(403)
+
+    enabled = request.form.get("enabled")
+    if enabled in ("0", "1"):
+        set_registration_enabled(enabled == "1")
+        flash("Impostazione registrazione aggiornata.")
+
+    return redirect(url_for("home"))
 
 @app.get("/api/summary")
 @login_required

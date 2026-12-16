@@ -19,6 +19,16 @@ function etichettaTipo(tipo) {
   return tipo === 'normale' ? 'Normale' : 'Decaffeinato';
 }
 
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    // Sessione scaduta o non autenticato: torna al login
+    window.location.href = '/pausacaffe/login';
+    throw new Error('Non autenticato');
+  }
+  return res;
+}
+
 async function aggiorna() {
   try {
     const res = await fetch(`${API_BASE}/api/summary`);

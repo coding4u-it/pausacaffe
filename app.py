@@ -2,9 +2,52 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, render_template, redirect, url_for
+from flask_login import (
+    LoginManager, UserMixin, login_user,
+    logout_user, login_required, current_user
+)
+from werkzeug.security import generate_password_hash, check_password_hash
+
 import sys
 import pymysql
+
+app = Flask(__name__)
+
+# --- Sessione condivisa con l'app principale ---
+# Deve essere IDENTICO alla SECRET_KEY impostata in flask.wsgi (vedi passo 5)
+app.config["SECRET_KEY"] = "cambia-questa-chiave-con-una-lunga-e-casuale"
+
+# --- Flask-Login ---
+login_manager = LoginManager()
+login_manager.login_view = "login"
+login_manager.init_app(app)
+
+class User(UserMixin):
+    def __init__(self, id, username, password_hash):
+        self.id = id
+        self.username = username
+        self.password_hash = password_hash
+
+# Utente hardcoded (per ora). In futuro spostalo in MariaDB.
+USERS = {
+    "1": User(
+        "1",
+        "admin",
+        generate_password_hash("scegli-una-password-sicura")
+    )
+}
+
+@login_manager.user_loader
+def load_user(user_id):
+    return USERS.get(user_id)
+
+# Risposta 401 per le API, redirect per le pagine
+@login_manager.unauthorized_handler
+def unauthorized():
+    if request.path.startswith("/api/"):
+        return jsonify({"errore": "Non autenticato"}), 401
+    return redirect(url_for("login"))
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -52,10 +95,16 @@ def get_today_window_utc():
     return start_utc, end_utc
 
 @app.get("/")
+@login_required
 def home():
     return send_from_directory(STATIC, "index.html")
 
+@app.route('/static/<path:filename>')
+def static_files(filename):
+    return send_from_directory(STATIC, filename)
+
 @app.get("/api/summary")
+@login_required
 def summary():
     start, end = get_today_window_utc()
 
@@ -99,6 +148,7 @@ def summary():
     })
 
 @app.post("/api/coffee")
+@login_required
 def add_coffee():
     data = request.get_json(silent=True) or {}
     kind = data.get("tipo")

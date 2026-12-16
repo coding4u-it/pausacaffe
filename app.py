@@ -38,7 +38,7 @@ app = Flask(__name__)
 # Sessione
 app.config["SECRET_KEY"] = "cambia-questa-chiave-con-una-lunga-e-casuale"
 app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session"
-app.config["SESSION_COOKIE_PATH"] = "/pausacaffe"
+app.config["SESSION_COOKIE_PATH"] = "/"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -59,6 +59,7 @@ USERS = {
 
 @login_manager.user_loader
 def load_user(user_id):
+    print(f"LOAD_USER chiamato con id={user_id}", file=sys.stderr, flush=True)
     return USERS.get(user_id)
 
 @login_manager.unauthorized_handler
@@ -98,7 +99,7 @@ def login():
         for u in USERS.values():
             if u.username == username and check_password_hash(u.password_hash, password):
                 print("LOGIN OK", file=sys.stderr, flush=True)
-                login_user(u)
+                login_user(u, remember=True)
                 return redirect(url_for("home"))
         print("LOGIN FAIL", file=sys.stderr, flush=True)
         errore = "Credenziali errate"

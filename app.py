@@ -17,13 +17,13 @@ ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 TZ = ZoneInfo("Europe/Rome")
 
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=True)
 
 DB_CONFIG = {
-    "host": os.getenv("DB_HOST", "localhost"),
-    "user": os.getenv("DB_USER"),
-    "password": os.getenv("DB_PASSWORD"),
-    "database": os.getenv("DB_NAME"),
+    "host": os.getenv("PAUSACAFFE_DB_HOST", "localhost"),
+    "user": os.getenv("PAUSACAFFE_DB_USER"),
+    "password": os.getenv("PAUSACAFFE_DB_PASSWORD"),
+    "database": os.getenv("PAUSACAFFE_DB_NAME"),
     "charset": "utf8mb4",
     "cursorclass": pymysql.cursors.DictCursor,
     "autocommit": True,

@@ -13,6 +13,9 @@
       <h1>☕ PausaCaffè</h1>
       <p id="data-oggi" class="data"></p>
       <a href="{{ url_for('logout') }}" class="logout">Esci ({{ current_user.username }})</a>
+      {% if is_admin %}
+        <a href="{{ url_for('admin_users') }}" class="logout">Gestione utenti</a>
+      {% endif %}
     </header>
 
     {% with messages = get_flashed_messages() %}
@@ -22,6 +25,11 @@
         {% endfor %}
       {% endif %}
     {% endwith %}
+
+    <section class="card totale">
+      <h2>Gettoni disponibili</h2>
+      <div id="tokens" class="numero-grande">–</div>
+    </section>
 
     <section class="card totale">
       <h2>Totale di oggi</h2>
@@ -43,7 +51,7 @@
     <section class="card recenti">
       <h3>Ultime erogazioni</h3>
       <ul id="lista-recenti" class="lista-recenti"></ul>
-      <p id="messaggio-errore" class="errore" hidden>Non sono riuscito a salvare. Riprova.</p>
+      <p id="messaggio-errore" class="errore" hidden></p>
     </section>
 
     {% if is_admin %}

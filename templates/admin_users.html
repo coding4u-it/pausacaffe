@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestione utenti · PausaCaffè</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="contenitore">
+    <header class="intestazione">
+      <h1>☕ PausaCaffè · Utenti</h1>
+      <a href="{{ url_for('home') }}" class="logout">Torna alla dashboard</a>
+    </header>
+
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        {% for m in messages %}
+          <p class="successo">{{ m }}</p>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <section class="card">
+      <h3>Utenti registrati</h3>
+      <div class="tabella-wrap">
+        <table class="tabella-utenti">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Username</th>
+              <th>Gettoni</th>
+              <th>Admin</th>
+              <th>Attivo</th>
+              <th>Imposta gettoni</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td>{{ u.id }}</td>
+              <td>{{ u.username }}</td>
+              <td>{{ u.tokens }}</td>
+              <td>{{ "Sì" if u.is_admin else "No" }}</td>
+              <td>{{ "Sì" if u.is_active else "No" }}</td>
+              <td>
+                <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens">
+                  <input type="hidden" name="user_id" value="{{ u.id }}">
+                  <input type="number" name="tokens" value="{{ u.tokens }}" min="0" required>
+                  <button type="submit" class="btn-segna">Salva</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

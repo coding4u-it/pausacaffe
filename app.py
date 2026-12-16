@@ -38,26 +38,25 @@ def connect_db():
 
 app = Flask(__name__)
 
-# Sessione
 app.config["SECRET_KEY"] = "pausacaffe-secret-key-fissa-2026-xyz"
 app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session_v2"
 app.config["SESSION_COOKIE_PATH"] = "/"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
-# Flask-Login
 login_manager = LoginManager()
 login_manager.login_view = "login"
 login_manager.session_protection = None
 login_manager.init_app(app)
 
 class User(UserMixin):
-    def __init__(self, id, username, password_hash, active=True, is_admin=False):
+    def __init__(self, id, username, password_hash, active=True, is_admin=False, tokens=0):
         self.id = str(id)
         self.username = username
         self.password_hash = password_hash
         self._active = bool(active)
         self.is_admin = bool(is_admin)
+        self.tokens = int(tokens or 0)
 
     def get_id(self):
         return self.id
@@ -72,7 +71,7 @@ def load_user(user_id):
         with connect_db() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, username, password_hash, is_active, is_admin "
+                    "SELECT id, username, password_hash, is_active, is_admin, tokens "
                     "FROM users WHERE id = %s",
                     (user_id,),
                 )
@@ -81,7 +80,7 @@ def load_user(user_id):
             return None
         return User(
             row["id"], row["username"], row["password_hash"],
-            row["is_active"], row["is_admin"]
+            row["is_active"], row["is_admin"], row["tokens"]
         )
     except Exception as e:
         print(f"load_user error: {e}", file=sys.stderr, flush=True)
@@ -139,12 +138,26 @@ with connect_db() as conn:
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
-        # Aggiunge is_admin se la tabella esisteva già senza la colonna
         cur.execute("SHOW COLUMNS FROM users LIKE 'is_admin'")
         if not cur.fetchone():
             cur.execute(
                 "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) "
                 "NOT NULL DEFAULT 0 AFTER is_active"
+            )
+
+        cur.execute("SHOW COLUMNS FROM users LIKE 'tokens'")
+        if not cur.fetchone():
+            cur.execute(
+                "ALTER TABLE users ADD COLUMN tokens INT NOT NULL DEFAULT 0 AFTER is_admin"
+            )
+
+        cur.execute("SHOW COLUMNS FROM coffees LIKE 'user_id'")
+        if not cur.fetchone():
+            cur.execute(
+                "ALTER TABLE coffees ADD COLUMN user_id INT NULL AFTER kind"
+            )
+            cur.execute(
+                "ALTER TABLE coffees ADD INDEX idx_coffees_user_id (user_id)"
             )
 
         cur.execute("""
@@ -154,13 +167,11 @@ with connect_db() as conn:
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
-        # Registrazione chiusa di default
         cur.execute(
             "INSERT IGNORE INTO settings (`key`, `value`) "
             "VALUES ('registration_enabled', '0')"
         )
 
-        # Garantisce che l'admin esistente abbia is_admin = 1
         admin_env = os.getenv("ADMIN_USER") or "admin"
         cur.execute(
             "UPDATE users SET is_admin = 1 WHERE username = %s",
@@ -173,8 +184,8 @@ with connect_db() as conn:
 
         if users_count == 0 and admin_env and admin_pass:
             cur.execute(
-                "INSERT INTO users (username, password_hash, is_active, is_admin) "
-                "VALUES (%s, %s, 1, 1)",
+                "INSERT INTO users (username, password_hash, is_active, is_admin, tokens) "
+                "VALUES (%s, %s, 1, 1, 0)",
                 (admin_env, generate_password_hash(admin_pass, method="pbkdf2:sha256")),
             )
             print(f"Creato utente iniziale '{admin_env}' da .env", file=sys.stderr, flush=True)
@@ -202,7 +213,7 @@ def login():
             with connect_db() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
-                        "SELECT id, username, password_hash, is_active, is_admin "
+                        "SELECT id, username, password_hash, is_active, is_admin, tokens "
                         "FROM users WHERE username = %s",
                         (username,),
                     )
@@ -213,7 +224,7 @@ def login():
         if row and row["is_active"] and check_password_hash(row["password_hash"], password):
             user = User(
                 row["id"], row["username"], row["password_hash"],
-                row["is_active"], row["is_admin"]
+                row["is_active"], row["is_admin"], row["tokens"]
             )
             login_user(user, remember=True)
             return redirect(url_for("home"))
@@ -232,11 +243,7 @@ def register():
         return redirect(url_for("home"))
 
     if not is_registration_enabled():
-        return render_template(
-            "register.html",
-            registration_enabled=False,
-            errore=None,
-        )
+        return render_template("register.html", registration_enabled=False, errore=None)
 
     errore = None
     if request.method == "POST":
@@ -254,19 +261,14 @@ def register():
             try:
                 with connect_db() as conn:
                     with conn.cursor() as cur:
-                        cur.execute(
-                            "SELECT id FROM users WHERE username = %s",
-                            (username,),
-                        )
+                        cur.execute("SELECT id FROM users WHERE username = %s", (username,))
                         if cur.fetchone():
                             errore = "Username già in uso"
                         else:
-                            pwd_hash = generate_password_hash(
-                                password, method="pbkdf2:sha256"
-                            )
+                            pwd_hash = generate_password_hash(password, method="pbkdf2:sha256")
                             cur.execute(
-                                "INSERT INTO users (username, password_hash, is_active, is_admin) "
-                                "VALUES (%s, %s, 1, 0)",
+                                "INSERT INTO users (username, password_hash, is_active, is_admin, tokens) "
+                                "VALUES (%s, %s, 1, 0, 0)",
                                 (username, pwd_hash),
                             )
                 if not errore:
@@ -278,11 +280,7 @@ def register():
                 print(f"register error: {e}", file=sys.stderr, flush=True)
                 errore = "Errore durante la registrazione"
 
-    return render_template(
-        "register.html",
-        registration_enabled=True,
-        errore=errore,
-    )
+    return render_template("register.html", registration_enabled=True, errore=errore)
 
 @app.route("/logout")
 @login_required
@@ -304,13 +302,48 @@ def home():
 def admin_toggle_registration():
     if not current_user.is_admin:
         abort(403)
-
     enabled = request.form.get("enabled")
     if enabled in ("0", "1"):
         set_registration_enabled(enabled == "1")
         flash("Impostazione registrazione aggiornata.")
-
     return redirect(url_for("home"))
+
+@app.get("/admin/users")
+@login_required
+def admin_users():
+    if not current_user.is_admin:
+        abort(403)
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, username, tokens, is_admin, is_active "
+                "FROM users ORDER BY username"
+            )
+            users = cur.fetchall()
+    return render_template("admin_users.html", users=users)
+
+@app.post("/admin/set-tokens")
+@login_required
+def admin_set_tokens():
+    if not current_user.is_admin:
+        abort(403)
+    try:
+        user_id = int(request.form.get("user_id", 0))
+        tokens = int(request.form.get("tokens", -1))
+    except ValueError:
+        flash("Valori non validi")
+        return redirect(url_for("admin_users"))
+    if tokens < 0:
+        flash("I gettoni non possono essere negativi")
+        return redirect(url_for("admin_users"))
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("UPDATE users SET tokens = %s WHERE id = %s", (tokens, user_id))
+            if cur.rowcount == 0:
+                flash("Utente non trovato")
+            else:
+                flash(f"Gettoni aggiornati per l'utente {user_id}")
+    return redirect(url_for("admin_users"))
 
 @app.get("/api/summary")
 @login_required
@@ -331,10 +364,11 @@ def summary():
             decaf = (row["decaf"] or 0) if row else 0
 
             cur.execute("""
-                SELECT kind, created_at
-                FROM coffees
-                WHERE created_at >= %s AND created_at < %s
-                ORDER BY id DESC
+                SELECT c.kind, c.created_at, u.username
+                FROM coffees c
+                LEFT JOIN users u ON u.id = c.user_id
+                WHERE c.created_at >= %s AND c.created_at < %s
+                ORDER BY c.id DESC
                 LIMIT 8
             """, (start, end))
             recent = cur.fetchall()
@@ -347,13 +381,15 @@ def summary():
         utc_time = created.replace(tzinfo=timezone.utc)
         items.append({
             "tipo": r["kind"],
-            "ora": utc_time.astimezone(TZ).strftime("%H:%M")
+            "ora": utc_time.astimezone(TZ).strftime("%H:%M"),
+            "username": r.get("username") or "–",
         })
 
     return jsonify({
         "normale": normal,
         "decaffeinato": decaf,
-        "recenti": items
+        "recenti": items,
+        "tokens": current_user.tokens,
     })
 
 @app.post("/api/coffee")
@@ -365,8 +401,34 @@ def add_coffee():
     if kind not in ("normale", "decaffeinato"):
         return jsonify({"errore": "Tipo non valido"}), 400
 
-    with connect_db() as conn:
+    conn = connect_db()
+    try:
+        conn.autocommit(False)
         with conn.cursor() as cur:
-            cur.execute("INSERT INTO coffees (kind) VALUES (%s)", (kind,))
+            cur.execute(
+                "SELECT tokens FROM users WHERE id = %s FOR UPDATE",
+                (current_user.id,),
+            )
+            row = cur.fetchone()
+            if not row or int(row["tokens"] or 0) <= 0:
+                conn.rollback()
+                return jsonify({"errore": "Gettoni esauriti"}), 400
 
-    return jsonify({"ok": True}), 201
+            cur.execute(
+                "UPDATE users SET tokens = tokens - 1 WHERE id = %s",
+                (current_user.id,),
+            )
+            cur.execute(
+                "INSERT INTO coffees (kind, user_id) VALUES (%s, %s)",
+                (kind, current_user.id),
+            )
+        conn.commit()
+        new_tokens = int(row["tokens"]) - 1
+    except Exception as e:
+        conn.rollback()
+        print(f"add_coffee error: {e}", file=sys.stderr, flush=True)
+        return jsonify({"errore": "Errore salvataggio"}), 500
+    finally:
+        conn.close()
+
+    return jsonify({"ok": True, "tokens": new_tokens}), 201

@@ -1,10 +1,13 @@
-const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');
+const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');
 
+const elTokens    = document.getElementById('tokens');
 const elTotale    = document.getElementById('totale');
 const elDettaglio = document.getElementById('dettaglio');
 const elLista     = document.getElementById('lista-recenti');
 const elData      = document.getElementById('data-oggi');
 const elErrore    = document.getElementById('messaggio-errore');
+const btnNormale  = document.getElementById('btn-normale');
+const btnDecaf    = document.getElementById('btn-decaffeinato');
 
 function formattaDataOggi() {
   const oggi = new Date();
@@ -22,8 +25,7 @@ function etichettaTipo(tipo) {
 async function apiFetch(url, options = {}) {
   const res = await fetch(url, options);
   if (res.status === 401) {
-    // Sessione scaduta o non autenticato: torna al login
-    window.location.href = '/pausacaffe/login';
+    window.location.href = `${API_BASE}/login`;
     throw new Error('Non autenticato');
   }
   return res;
@@ -35,27 +37,41 @@ async function aggiorna() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const dati = await res.json();
 
-    // Forza numeri: evita la concatenazione di stringhe ("6" + 3 = "63")
     const normale = Number(dati.normale) || 0;
     const decaf   = Number(dati.decaffeinato) || 0;
     const totale  = normale + decaf;
+    const tokens  = Number(dati.tokens) || 0;
 
-    elTotale.textContent = totale;
-    elDettaglio.textContent =
-      `${normale} ${normale === 1 ? 'normale' : 'normali'} · ` +
-      `${decaf} ${decaf === 1 ? 'decaffeinato' : 'decaffeinati'}`;
-
-    elLista.innerHTML = '';
-    for (const r of (dati.recenti || [])) {
-      const li = document.createElement('li');
-      li.textContent = `${r.ora} · ${etichettaTipo(r.tipo)}`;
-      elLista.appendChild(li);
+    if (elTokens) elTokens.textContent = tokens;
+    if (elTotale) elTotale.textContent = totale;
+    if (elDettaglio) {
+      elDettaglio.textContent =
+        `${normale} ${normale === 1 ? 'normale' : 'normali'} · ` +
+        `${decaf} ${decaf === 1 ? 'decaffeinato' : 'decaffeinati'}`;
     }
 
-    elErrore.hidden = true;
+    if (btnNormale && btnDecaf) {
+      btnNormale.disabled = tokens <= 0;
+      btnDecaf.disabled = tokens <= 0;
+    }
+
+    if (elLista) {
+      elLista.innerHTML = '';
+      for (const r of (dati.recenti || [])) {
+        const li = document.createElement('li');
+        const utente = r.username ? `${r.username} · ` : '';
+        li.textContent = `${r.ora} · ${utente}${etichettaTipo(r.tipo)}`;
+        elLista.appendChild(li);
+      }
+    }
+
+    if (elErrore) elErrore.hidden = true;
   } catch (err) {
     console.error('Errore aggiornamento:', err);
-    elErrore.hidden = false;
+    if (elErrore) {
+      elErrore.textContent = 'Errore nel caricamento. Riprova.';
+      elErrore.hidden = false;
+    }
   }
 }
 
@@ -66,20 +82,32 @@ async function segna(tipo) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tipo })
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    if (!res.ok) {
+      let msg = 'Non sono riuscito a salvare. Riprova.';
+      try {
+        const j = await res.json();
+        if (j && j.errore) msg = j.errore;
+      } catch (_) {}
+      if (elErrore) {
+        elErrore.textContent = msg;
+        elErrore.hidden = false;
+      }
+      return;
+    }
+
     await aggiorna();
   } catch (err) {
     console.error('Errore salvataggio:', err);
-    elErrore.hidden = false;
+    if (elErrore) {
+      elErrore.textContent = 'Non sono riuscito a salvare. Riprova.';
+      elErrore.hidden = false;
+    }
   }
 }
 
-document.getElementById('btn-normale')
-  .addEventListener('click', () => segna('normale'));
+if (btnNormale) btnNormale.addEventListener('click', () => segna('normale'));
+if (btnDecaf)   btnDecaf.addEventListener('click', () => segna('decaffeinato'));
 
-document.getElementById('btn-decaffeinato')
-  .addEventListener('click', () => segna('decaffeinato'));
-
-// Inizializzazione
-elData.textContent = formattaDataOggi();
+if (elData) elData.textContent = formattaDataOggi();
 aggiorna();

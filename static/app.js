@@ -31,7 +31,7 @@ async function apiFetch(url, options = {}) {
 
 async function aggiorna() {
   try {
-    const res = await fetch(`${API_BASE}/api/summary`);
+    const res = await apiFetch(`${API_BASE}/api/summary`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const dati = await res.json();
 
@@ -61,7 +61,7 @@ async function aggiorna() {
 
 async function segna(tipo) {
   try {
-    const res = await fetch(`${API_BASE}/api/coffee`, {
+    const res = await apiFetch(`${API_BASE}/api/coffee`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tipo })

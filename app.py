@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
+import sys
+import os
 
 from flask import Flask, jsonify, request, send_from_directory, render_template, redirect, url_for
 from flask_login import (
@@ -8,56 +10,14 @@ from flask_login import (
     logout_user, login_required, current_user
 )
 from werkzeug.security import generate_password_hash, check_password_hash
-
-import sys
+from dotenv import load_dotenv
 import pymysql
-
-app = Flask(__name__)
-
-# --- Sessione condivisa con l'app principale ---
-# Deve essere IDENTICO alla SECRET_KEY impostata in flask.wsgi (vedi passo 5)
-app.config["SECRET_KEY"] = "cambia-questa-chiave-con-una-lunga-e-casuale"
-
-# --- Flask-Login ---
-login_manager = LoginManager()
-login_manager.login_view = "login"
-login_manager.init_app(app)
-
-class User(UserMixin):
-    def __init__(self, id, username, password_hash):
-        self.id = id
-        self.username = username
-        self.password_hash = password_hash
-
-# Utente hardcoded (per ora). In futuro spostalo in MariaDB.
-USERS = {
-    "1": User(
-        "1",
-        "admin",
-        generate_password_hash("scegli-una-password-sicura")
-    )
-}
-
-@login_manager.user_loader
-def load_user(user_id):
-    return USERS.get(user_id)
-
-# Risposta 401 per le API, redirect per le pagine
-@login_manager.unauthorized_handler
-def unauthorized():
-    if request.path.startswith("/api/"):
-        return jsonify({"errore": "Non autenticato"}), 401
-    return redirect(url_for("login"))
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
-TZ = ZoneInfo("Europe/Rome")   # <-- BUG 1 risolto
+TZ = ZoneInfo("Europe/Rome")
 
-from dotenv import load_dotenv
-import os
-
-# Carica .env dalla directory corrente di app.py
-load_dotenv(Path(__file__).resolve().parent / ".env")
+load_dotenv(ROOT / ".env")
 
 DB_CONFIG = {
     "host": os.getenv("DB_HOST", "localhost"),
@@ -72,7 +32,40 @@ DB_CONFIG = {
 def connect_db():
     return pymysql.connect(**DB_CONFIG)
 
+# === UNICA istanza di Flask ===
 app = Flask(__name__)
+
+# Sessione
+app.config["SECRET_KEY"] = "cambia-questa-chiave-con-una-lunga-e-casuale"
+app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session"
+app.config["SESSION_COOKIE_PATH"] = "/pausacaffe"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# Flask-Login
+login_manager = LoginManager()
+login_manager.login_view = "login"
+login_manager.init_app(app)
+
+class User(UserMixin):
+    def __init__(self, id, username, password_hash):
+        self.id = id
+        self.username = username
+        self.password_hash = password_hash
+
+USERS = {
+    "1": User("1", "admin", generate_password_hash("scegli-una-password-sicura"))
+}
+
+@login_manager.user_loader
+def load_user(user_id):
+    return USERS.get(user_id)
+
+@login_manager.unauthorized_handler
+def unauthorized():
+    if request.path.startswith("/api/"):
+        return jsonify({"errore": "Non autenticato"}), 401
+    return redirect(url_for("login"))
 
 # Creazione tabella all'avvio
 with connect_db() as conn:
@@ -89,17 +82,37 @@ def get_today_window_utc():
     now = datetime.now(TZ)
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end = start + timedelta(days=1)
-    # <-- BUG 2 risolto: formato MySQL
     start_utc = start.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     end_utc = end.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     return start_utc, end_utc
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if current_user.is_authenticated:
+        return redirect(url_for("home"))
+    errore = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        for u in USERS.values():
+            if u.username == username and check_password_hash(u.password_hash, password):
+                login_user(u)
+                return redirect(url_for("home"))
+        errore = "Credenziali errate"
+    return render_template("login.html", errore=errore)
+
+@app.route("/logout")
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for("login"))
 
 @app.get("/")
 @login_required
 def home():
     return send_from_directory(STATIC, "index.html")
 
-@app.route('/static/<path:filename>')
+@app.route("/static/<path:filename>")
 def static_files(filename):
     return send_from_directory(STATIC, filename)
 
@@ -107,7 +120,6 @@ def static_files(filename):
 @login_required
 def summary():
     start, end = get_today_window_utc()
-
     with connect_db() as conn:
         with conn.cursor() as cur:
             cur.execute("""
@@ -118,8 +130,8 @@ def summary():
                 WHERE created_at >= %s AND created_at < %s
             """, (start, end))
             row = cur.fetchone()
-            normal = row["normal"] or 0 if row else 0
-            decaf = row["decaf"] or 0 if row else 0
+            normal = (row["normal"] or 0) if row else 0
+            decaf  = (row["decaf"]  or 0) if row else 0
 
             cur.execute("""
                 SELECT kind, created_at
@@ -152,15 +164,9 @@ def summary():
 def add_coffee():
     data = request.get_json(silent=True) or {}
     kind = data.get("tipo")
-
     if kind not in ("normale", "decaffeinato"):
         return jsonify({"errore": "Tipo non valido"}), 400
-
     with connect_db() as conn:
         with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO coffees (kind) VALUES (%s)",
-                (kind,)
-            )
-
+            cur.execute("INSERT INTO coffees (kind) VALUES (%s)", (kind,))
     return jsonify({"ok": True}), 201

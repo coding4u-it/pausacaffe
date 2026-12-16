@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PausaCaffè</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <main class="contenitore">
@@ -40,6 +40,9 @@
 
   </main>
 
-  <script src="app.js"></script>
+  <script>
+  window.API_BASE = "{{ url_for('home') }}".replace(/\/$/, '');
+  </script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

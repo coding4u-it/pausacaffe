@@ -128,7 +128,7 @@ def logout():
 @app.get("/")
 @login_required
 def home():
-    return send_from_directory(STATIC, "index.html")
+    return render_template("index.html")
 
 @app.route("/static/<path:filename>")
 def static_files(filename):

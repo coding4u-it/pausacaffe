@@ -1,4 +1,4 @@
-const API_BASE = '/pausacaffe';
+const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');
 
 const elTotale    = document.getElementById('totale');
 const elDettaglio = document.getElementById('dettaglio');

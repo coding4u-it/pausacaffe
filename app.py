@@ -54,7 +54,7 @@ class User(UserMixin):
         self.password_hash = password_hash
 
 USERS = {
-    "1": User("1", "admin", generate_password_hash("scegli-una-password-sicura"))
+    "1": User("1", "admin", generate_password_hash("test1234"))
 }
 
 @login_manager.user_loader
@@ -94,10 +94,13 @@ def login():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        print(f"LOGIN TRY: username={username!r} password_len={len(password)}", file=sys.stderr, flush=True)
         for u in USERS.values():
             if u.username == username and check_password_hash(u.password_hash, password):
+                print("LOGIN OK", file=sys.stderr, flush=True)
                 login_user(u)
                 return redirect(url_for("home"))
+        print("LOGIN FAIL", file=sys.stderr, flush=True)
         errore = "Credenziali errate"
     return render_template("login.html", errore=errore)
 

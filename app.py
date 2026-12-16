@@ -63,21 +63,24 @@ class User(UserMixin):
 
 @login_manager.user_loader
 def load_user(user_id):
+    row = None
     try:
         with connect_db() as conn:
             with conn.cursor() as cur:
+                cur.execute("SELECT DATABASE() AS db")
+                print(f"LOGIN db={cur.fetchone()}", file=sys.stderr, flush=True)
+
+                cur.execute("SELECT id, username, is_active FROM users")
+                print(f"LOGIN users={cur.fetchall()}", file=sys.stderr, flush=True)
+
                 cur.execute(
-                    "SELECT id, username, password_hash, is_active FROM users WHERE id = %s",
-                    (user_id,),
+                    "SELECT id, username, password_hash, is_active FROM users WHERE username = %s",
+                    (username,),
                 )
                 row = cur.fetchone()
-        print(f"load_user id={user_id!r} found={bool(row)}", file=sys.stderr, flush=True)
-        if not row:
-            return None
-        return User(row["id"], row["username"], row["password_hash"], row["is_active"])
+        print(f"LOGIN row found={bool(row)}", file=sys.stderr, flush=True)
     except Exception as e:
-        print(f"load_user error: {e}", file=sys.stderr, flush=True)
-        return None
+        print(f"LOGIN db error: {e}", file=sys.stderr, flush=True)
 
 @login_manager.unauthorized_handler
 def unauthorized():

@@ -1,4 +1,5 @@
-const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');
+const API_BASE = window.API_BASE || window.location.pathname.replace(/\/$/, '');
+const IS_ADMIN = !!window.IS_ADMIN;
 
 const elTokens    = document.getElementById('tokens');
 const elTotale    = document.getElementById('totale');
@@ -32,6 +33,8 @@ async function apiFetch(url, options = {}) {
 }
 
 async function aggiorna() {
+  if (IS_ADMIN) return;
+
   try {
     const res = await apiFetch(`${API_BASE}/api/summary`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -44,6 +47,7 @@ async function aggiorna() {
 
     if (elTokens) elTokens.textContent = tokens;
     if (elTotale) elTotale.textContent = totale;
+
     if (elDettaglio) {
       elDettaglio.textContent =
         `${normale} ${normale === 1 ? 'normale' : 'normali'} · ` +
@@ -59,7 +63,7 @@ async function aggiorna() {
       elLista.innerHTML = '';
       for (const r of (dati.recenti || [])) {
         const li = document.createElement('li');
-        const utente = r.username ? `${r.username} · ` : '';
+        const utente = r.username && r.username !== '–' ? `${r.username} · ` : '';
         li.textContent = `${r.ora} · ${utente}${etichettaTipo(r.tipo)}`;
         elLista.appendChild(li);
       }
@@ -76,6 +80,8 @@ async function aggiorna() {
 }
 
 async function segna(tipo) {
+  if (IS_ADMIN) return;
+
   try {
     const res = await apiFetch(`${API_BASE}/api/coffee`, {
       method: 'POST',
@@ -106,8 +112,16 @@ async function segna(tipo) {
   }
 }
 
-if (btnNormale) btnNormale.addEventListener('click', () => segna('normale'));
-if (btnDecaf)   btnDecaf.addEventListener('click', () => segna('decaffeinato'));
+if (elData) {
+  elData.textContent = formattaDataOggi();
+}
 
-if (elData) elData.textContent = formattaDataOggi();
-aggiorna();
+if (!IS_ADMIN) {
+  if (btnNormale) {
+    btnNormale.addEventListener('click', () => segna('normale'));
+  }
+  if (btnDecaf) {
+    btnDecaf.addEventListener('click', () => segna('decaffeinato'));
+  }
+  aggiorna();
+}

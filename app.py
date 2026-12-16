@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, date as date_cls
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import os
@@ -102,8 +102,7 @@ def is_registration_enabled():
                 )
                 row = cur.fetchone()
                 return bool(row and row["value"] == "1")
-    except Exception as e:
-        print(f"settings read error: {e}", file=sys.stderr, flush=True)
+    except Exception:
         return False
 
 def set_registration_enabled(enabled: bool):
@@ -116,7 +115,7 @@ def set_registration_enabled(enabled: bool):
                 (val,),
             )
 
-# --- Migrazioni tabelle + bootstrap ---
+# --- Migrazioni ---
 with connect_db() as conn:
     with conn.cursor() as cur:
         cur.execute("""
@@ -138,32 +137,35 @@ with connect_db() as conn:
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
-        cur.execute("SHOW COLUMNS FROM users LIKE 'is_admin'")
-        if not cur.fetchone():
-            cur.execute(
-                "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) "
-                "NOT NULL DEFAULT 0 AFTER is_active"
-            )
-
-        cur.execute("SHOW COLUMNS FROM users LIKE 'tokens'")
-        if not cur.fetchone():
-            cur.execute(
-                "ALTER TABLE users ADD COLUMN tokens INT NOT NULL DEFAULT 0 AFTER is_admin"
-            )
+        for col, ddl in (
+            ("is_admin", "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active"),
+            ("tokens", "ALTER TABLE users ADD COLUMN tokens INT NOT NULL DEFAULT 0 AFTER is_admin"),
+        ):
+            cur.execute(f"SHOW COLUMNS FROM users LIKE '{col}'")
+            if not cur.fetchone():
+                cur.execute(ddl)
 
         cur.execute("SHOW COLUMNS FROM coffees LIKE 'user_id'")
         if not cur.fetchone():
-            cur.execute(
-                "ALTER TABLE coffees ADD COLUMN user_id INT NULL AFTER kind"
-            )
-            cur.execute(
-                "ALTER TABLE coffees ADD INDEX idx_coffees_user_id (user_id)"
-            )
+            cur.execute("ALTER TABLE coffees ADD COLUMN user_id INT NULL AFTER kind")
+            cur.execute("ALTER TABLE coffees ADD INDEX idx_coffees_user_id (user_id)")
 
         cur.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 `key` VARCHAR(64) PRIMARY KEY,
                 `value` VARCHAR(255) NOT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS token_grants (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                amount INT NOT NULL,
+                note VARCHAR(255) NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_grants_created (created_at),
+                INDEX idx_grants_user (user_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
 
@@ -173,10 +175,8 @@ with connect_db() as conn:
         )
 
         admin_env = os.getenv("ADMIN_USER") or "admin"
-        cur.execute(
-            "UPDATE users SET is_admin = 1 WHERE username = %s",
-            (admin_env,),
-        )
+        cur.execute("UPDATE users SET is_admin = 1 WHERE username = %s", (admin_env,))
+        cur.execute("UPDATE users SET tokens = 0 WHERE is_admin = 1")
 
         cur.execute("SELECT COUNT(*) AS c FROM users")
         users_count = cur.fetchone()["c"]
@@ -190,14 +190,62 @@ with connect_db() as conn:
             )
             print(f"Creato utente iniziale '{admin_env}' da .env", file=sys.stderr, flush=True)
 
-def get_today_window_utc():
-    now = datetime.now(TZ)
-    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+# --- Utility date ---
+def day_window_utc(d: date_cls):
+    start = datetime(d.year, d.month, d.day, tzinfo=TZ)
     end = start + timedelta(days=1)
-    start_utc = start.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    end_utc = end.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    return start_utc, end_utc
+    s = start.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    e = end.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return s, e
 
+def today_window_utc():
+    return day_window_utc(datetime.now(TZ).date())
+
+# --- Statistiche ---
+def get_day_stats(d: date_cls):
+    start, end = day_window_utc(d)
+
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE(SUM(amount),0) AS g FROM token_grants "
+                "WHERE amount > 0 AND created_at >= %s AND created_at < %s",
+                (start, end),
+            )
+            granted = int(cur.fetchone()["g"] or 0)
+
+            cur.execute(
+                "SELECT "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc, "
+                "  COUNT(*) AS tot "
+                "FROM coffees WHERE created_at >= %s AND created_at < %s",
+                (start, end),
+            )
+            row = cur.fetchone() or {}
+            normal = int(row.get("n") or 0)
+            decaf = int(row.get("dc") or 0)
+            total = int(row.get("tot") or 0)
+
+    return {
+        "date": d.isoformat(),
+        "granted": granted,
+        "spent": total,
+        "normal": normal,
+        "decaf": decaf,
+        "total": total,
+    }
+
+def get_total_tokens_available():
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE(SUM(tokens),0) AS t FROM users "
+                "WHERE is_admin = 0 AND is_active = 1"
+            )
+            return int(cur.fetchone()["t"] or 0)
+
+# --- Auth ---
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
@@ -288,15 +336,27 @@ def logout():
     logout_user()
     return redirect(url_for("login"))
 
+# --- Dashboard ---
 @app.get("/")
 @login_required
 def home():
+    if current_user.is_admin:
+        stats = get_day_stats(datetime.now(TZ).date())
+        total_available = get_total_tokens_available()
+        return render_template(
+            "index.html",
+            is_admin=True,
+            registration_enabled=is_registration_enabled(),
+            admin_stats=stats,
+            total_available=total_available,
+        )
     return render_template(
         "index.html",
-        is_admin=current_user.is_admin,
+        is_admin=False,
         registration_enabled=is_registration_enabled(),
     )
 
+# --- Admin: toggle registrazione ---
 @app.post("/admin/toggle-registration")
 @login_required
 def admin_toggle_registration():
@@ -308,18 +368,45 @@ def admin_toggle_registration():
         flash("Impostazione registrazione aggiornata.")
     return redirect(url_for("home"))
 
+# --- Admin: utenti e gettoni ---
 @app.get("/admin/users")
 @login_required
 def admin_users():
     if not current_user.is_admin:
         abort(403)
+
+    start, end = today_window_utc()
+
     with connect_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, username, tokens, is_admin, is_active "
-                "FROM users ORDER BY username"
+                "SELECT id, username, tokens, is_active "
+                "FROM users WHERE is_admin = 0 ORDER BY username"
             )
             users = cur.fetchall()
+
+            cur.execute(
+                "SELECT user_id, "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
+                "FROM coffees WHERE created_at >= %s AND created_at < %s "
+                "GROUP BY user_id",
+                (start, end),
+            )
+            today_map = {r["user_id"]: (int(r["n"] or 0), int(r["dc"] or 0)) for r in cur.fetchall()}
+
+            cur.execute(
+                "SELECT user_id, "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
+                "FROM coffees GROUP BY user_id"
+            )
+            total_map = {r["user_id"]: (int(r["n"] or 0), int(r["dc"] or 0)) for r in cur.fetchall()}
+
+    for u in users:
+        u["today_n"], u["today_d"] = today_map.get(u["id"], (0, 0))
+        u["total_n"], u["total_d"] = total_map.get(u["id"], (0, 0))
+
     return render_template("admin_users.html", users=users)
 
 @app.post("/admin/set-tokens")
@@ -327,28 +414,80 @@ def admin_users():
 def admin_set_tokens():
     if not current_user.is_admin:
         abort(403)
+
     try:
         user_id = int(request.form.get("user_id", 0))
         tokens = int(request.form.get("tokens", -1))
+        action = request.form.get("action", "set")
     except ValueError:
         flash("Valori non validi")
         return redirect(url_for("admin_users"))
+
     if tokens < 0:
         flash("I gettoni non possono essere negativi")
         return redirect(url_for("admin_users"))
+
     with connect_db() as conn:
         with conn.cursor() as cur:
-            cur.execute("UPDATE users SET tokens = %s WHERE id = %s", (tokens, user_id))
-            if cur.rowcount == 0:
-                flash("Utente non trovato")
+            cur.execute("SELECT tokens, is_admin FROM users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+            if not row or row["is_admin"]:
+                flash("Utente non valido")
+                return redirect(url_for("admin_users"))
+
+            old = int(row["tokens"] or 0)
+
+            if action == "add":
+                delta = tokens
+                new_val = old + delta
+                note = "Aggiunta gettoni"
             else:
-                flash(f"Gettoni aggiornati per l'utente {user_id}")
+                new_val = tokens
+                delta = new_val - old
+                note = "Impostazione saldo"
+
+            if delta == 0:
+                flash("Nessuna variazione")
+                return redirect(url_for("admin_users"))
+
+            cur.execute("UPDATE users SET tokens = %s WHERE id = %s", (new_val, user_id))
+            cur.execute(
+                "INSERT INTO token_grants (user_id, amount, note) VALUES (%s, %s, %s)",
+                (user_id, delta, note),
+            )
+
+    flash(f"Gettoni aggiornati: {new_val} per l'utente ID {user_id}")
     return redirect(url_for("admin_users"))
 
+# --- Admin: report giornaliero ---
+@app.get("/admin/report")
+@login_required
+def admin_report():
+    if not current_user.is_admin:
+        abort(403)
+
+    d_str = request.args.get("date", "")
+    try:
+        d = datetime.strptime(d_str, "%Y-%m-%d").date() if d_str else datetime.now(TZ).date()
+    except ValueError:
+        d = datetime.now(TZ).date()
+
+    stats = get_day_stats(d)
+    total_available = get_total_tokens_available()
+
+    return render_template(
+        "admin_report.html",
+        stats=stats,
+        total_available=total_available,
+        selected_date=d.isoformat(),
+        today=datetime.now(TZ).date().isoformat(),
+    )
+
+# --- API ---
 @app.get("/api/summary")
 @login_required
 def summary():
-    start, end = get_today_window_utc()
+    start, end = today_window_utc()
 
     with connect_db() as conn:
         with conn.cursor() as cur:
@@ -389,12 +528,15 @@ def summary():
         "normale": normal,
         "decaffeinato": decaf,
         "recenti": items,
-        "tokens": current_user.tokens,
+        "tokens": current_user.tokens if not current_user.is_admin else 0,
     })
 
 @app.post("/api/coffee")
 @login_required
 def add_coffee():
+    if current_user.is_admin:
+        return jsonify({"errore": "L'amministratore non consuma gettoni"}), 403
+
     data = request.get_json(silent=True) or {}
     kind = data.get("tipo")
 
@@ -406,7 +548,7 @@ def add_coffee():
         conn.autocommit(False)
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT tokens FROM users WHERE id = %s FOR UPDATE",
+                "SELECT tokens FROM users WHERE id = %s AND is_admin = 0 FOR UPDATE",
                 (current_user.id,),
             )
             row = cur.fetchone()

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report giornaliero · PausaCaffè</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="contenitore">
+    <header class="intestazione">
+      <div class="intestazione-top">
+        <h1>☕ Report giornaliero</h1>
+        <a href="{{ url_for('home') }}" class="logout">Dashboard</a>
+      </div>
+    </header>
+
+    <section class="card">
+      <form method="GET" action="{{ url_for('admin_report') }}" class="form-login">
+        <label for="date">Data:</label>
+        <input type="date" id="date" name="date" value="{{ selected_date }}" max="{{ today }}">
+        <button type="submit" class="btn-segna">Mostra</button>
+      </form>
+    </section>
+
+    <section class="card totale">
+      <h2>Riepilogo del {{ stats.date }}</h2>
+      <div class="dettaglio" style="text-align:left;">
+        <p>Gettoni acquistati: <strong>{{ stats.granted }}</strong></p>
+        <p>Gettoni spesi: <strong>{{ stats.spent }}</strong></p>
+        <p>Caffè normali: <strong>{{ stats.normal }}</strong></p>
+        <p>Caffè decaffeinati: <strong>{{ stats.decaf }}</strong></p>
+        <p>Totali erogati: <strong>{{ stats.total }}</strong></p>
+        <hr>
+        <p>Gettoni disponibili adesso (tutti gli utenti): <strong>{{ total_available }}</strong></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

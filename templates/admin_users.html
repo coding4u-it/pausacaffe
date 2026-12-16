@@ -9,8 +9,10 @@
 <body>
   <main class="contenitore">
     <header class="intestazione">
-      <h1>☕ PausaCaffè · Utenti</h1>
-      <a href="{{ url_for('home') }}" class="logout">Torna alla dashboard</a>
+      <div class="intestazione-top">
+        <h1>☕ Utenti</h1>
+        <a href="{{ url_for('home') }}" class="logout">Dashboard</a>
+      </div>
     </header>
 
     {% with messages = get_flashed_messages() %}
@@ -22,32 +24,30 @@
     {% endwith %}
 
     <section class="card">
-      <h3>Utenti registrati</h3>
       <div class="tabella-wrap">
         <table class="tabella-utenti">
           <thead>
             <tr>
-              <th>ID</th>
               <th>Username</th>
               <th>Gettoni</th>
-              <th>Admin</th>
-              <th>Attivo</th>
-              <th>Imposta gettoni</th>
+              <th>Oggi (N – Dek)</th>
+              <th>Totale (N – Dek)</th>
+              <th>Assegna</th>
             </tr>
           </thead>
           <tbody>
             {% for u in users %}
             <tr>
-              <td>{{ u.id }}</td>
               <td>{{ u.username }}</td>
-              <td>{{ u.tokens }}</td>
-              <td>{{ "Sì" if u.is_admin else "No" }}</td>
-              <td>{{ "Sì" if u.is_active else "No" }}</td>
+              <td><strong>{{ u.tokens }}</strong></td>
+              <td>{{ u.today_n }} – {{ u.today_d }}</td>
+              <td>{{ u.total_n }} – {{ u.total_d }}</td>
               <td>
                 <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens">
                   <input type="hidden" name="user_id" value="{{ u.id }}">
                   <input type="number" name="tokens" value="{{ u.tokens }}" min="0" required>
-                  <button type="submit" class="btn-segna">Salva</button>
+                  <button name="action" value="set" class="btn-segna">Imposta</button>
+                  <button name="action" value="add" class="btn-segna">+ Aggiungi</button>
                 </form>
               </td>
             </tr>
@@ -55,6 +55,7 @@
           </tbody>
         </table>
       </div>
+      <p class="nota">Le colonne "Oggi" e "Totale" indicano i caffè erogati nel formato <strong>Normali – Decaffeinati</strong>. Il campo numerico contiene il saldo attuale: "Imposta" lo sovrascrive, "+ Aggiungi" lo incrementa del valore indicato.</p>
     </section>
   </main>
 </body>

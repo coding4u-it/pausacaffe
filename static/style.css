@@ -224,3 +224,37 @@ body {
 .logout + .logout {
   margin-left: .75rem;
 }
+.intestazione-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.logout {
+  font-size: .9rem;
+  color: #666;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-links {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-top: .75rem;
+}
+
+.admin-links .btn-segna {
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+  flex: 1;
+  min-width: 140px;
+}
+
+.nota {
+  margin-top: .75rem;
+  font-size: .85rem;
+  color: #666;
+}

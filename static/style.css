@@ -157,16 +157,24 @@ body {
   color: #333;
 }
 
+/* ============================================================
+   Bottoni caffè / dek (più grandi, testo su due righe)
+   ============================================================ */
 .btn-caffe,
 .btn-dek {
   width: 100%;
-  padding: 1rem 1.25rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #fff;
+  min-height: 110px;
+  padding: 1rem;
   border: none;
-  border-radius: 14px;
+  border-radius: 16px;
+  color: #fff;
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  font-family: inherit;
   transition: background .15s ease, transform .1s ease, opacity .15s ease;
 }
 
@@ -189,6 +197,31 @@ body {
 .btn-caffe:active,
 .btn-dek:active {
   transform: scale(.97);
+}
+
+.btn-titolo {
+  font-size: 1.4rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.btn-sub {
+  font-size: 1rem;
+  font-weight: 600;
+  opacity: .95;
+}
+
+/* ============================================================
+   Dettaglio Totale Oggi colorato
+   ============================================================ */
+.det-normale {
+  font-weight: 700;
+  color: var(--coffee);
+}
+
+.det-dek {
+  font-weight: 700;
+  color: var(--dek);
 }
 
 /* ============================================================

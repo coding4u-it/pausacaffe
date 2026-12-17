@@ -48,10 +48,11 @@ async function aggiorna() {
     if (elTokens) elTokens.textContent = tokens;
     if (elTotale) elTotale.textContent = totale;
 
-    if (elDettaglio) {
-      elDettaglio.textContent =
-        `${normale} ${normale === 1 ? 'normale' : 'normali'} · ` +
-        `${decaf} ${decaf === 1 ? 'decaffeinato' : 'decaffeinati'}`;
+        if (elDettaglio) {
+      elDettaglio.innerHTML =
+        `<span class="det-normale">${normale} ${normale === 1 ? 'normale' : 'normali'}</span>` +
+        ` · ` +
+        `<span class="det-dek">${decaf} ${decaf === 1 ? 'decaffeinato' : 'decaffeinati'}</span>`;
     }
 
     if (btnNormale && btnDecaf) {

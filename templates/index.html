@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PausaCaffè</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
 </head>
 <body>
   <main class="contenitore">
@@ -48,7 +48,7 @@
           <a class="btn-segna" href="{{ url_for('admin_users') }}">Gestione utenti</a>
           <a class="btn-segna" href="{{ url_for('admin_report') }}">Report giornaliero</a>
         </div>
-        <p style="margin-top:1rem;">Registrazione nuovi utenti:
+        <p class="admin-nota">Registrazione nuovi utenti:
           <strong>{{ "Aperta" if registration_enabled else "Chiusa" }}</strong>
         </p>
         <form method="POST" action="{{ url_for('admin_toggle_registration') }}" class="form-login">
@@ -64,23 +64,25 @@
       <section class="card totale">
         <h2>Gettoni disponibili</h2>
         <div id="tokens" class="numero-grande">–</div>
+
+        <div class="riga-bottoni">
+          <div class="colonna">
+            <div class="label-tipo">Caffè Normale</div>
+            <button id="btn-normale" class="btn-segna btn-caffe"
+                    aria-label="Segna caffè normale">Segna</button>
+          </div>
+          <div class="colonna">
+            <div class="label-tipo">Caffè Dek</div>
+            <button id="btn-decaffeinato" class="btn-segna btn-dek"
+                    aria-label="Segna caffè decaffeinato">Segna</button>
+          </div>
+        </div>
       </section>
 
       <section class="card totale">
         <h2>Totale di oggi</h2>
         <div id="totale" class="numero-grande">–</div>
         <div id="dettaglio" class="dettaglio">–</div>
-      </section>
-
-      <section class="riga-bottoni">
-        <div class="colonna">
-          <div class="label-tipo">Normale</div>
-          <button id="btn-normale" class="btn-segna">Segna</button>
-        </div>
-        <div class="colonna">
-          <div class="label-tipo">Decaffeinato</div>
-          <button id="btn-decaffeinato" class="btn-segna">Segna</button>
-        </div>
       </section>
 
       <section class="card recenti">
@@ -94,9 +96,9 @@
   </main>
 
   <script>
-  window.API_BASE = "{{ url_for('home') }}".replace(/\/$/, '');
-  window.IS_ADMIN = {{ 'true' if is_admin else 'false' }};
-</script>
-<script src="{{ url_for('static', filename='app.js') }}?v=3"></script>
+    window.API_BASE = "{{ url_for('home') }}".replace(/\/$/, '');
+    window.IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=4"></script>
 </body>
-</html></html>
+</html>

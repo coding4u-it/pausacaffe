@@ -1,3 +1,22 @@
+/* ============================================================
+   Variabili colore
+   ============================================================ */
+:root {
+  --bg-page: #e9e4dc;
+  --bg-card: #f6f3ee;
+  --text: #2b2b2b;
+  --text-muted: #666;
+  --border-soft: #e3ddd5;
+  --success: #1b7f3a;
+  --danger: #b00020;
+  --coffee: #7b4a24;
+  --coffee-hover: #673d1c;
+  --dek: #1e6fb8;
+  --dek-hover: #175a97;
+  --btn-neutral: #d9c7b8;
+  --btn-neutral-hover: #cbb6a4;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -6,8 +25,8 @@
 
 body {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #e9e4dc;
-  color: #2b2b2b;
+  background: var(--bg-page);
+  color: var(--text);
   min-height: 100vh;
   display: flex;
   justify-content: center;
@@ -22,28 +41,49 @@ body {
   gap: 1.25rem;
 }
 
-/* Intestazione */
+/* ============================================================
+   Intestazione
+   ============================================================ */
 .intestazione h1 {
   font-size: 1.6rem;
   font-weight: 700;
 }
 
+.intestazione-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .data {
   font-size: 1rem;
-  color: #6b6b6b;
+  color: var(--text-muted);
   margin-top: .25rem;
 }
 
-/* Card generiche */
+.logout {
+  font-size: .9rem;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.logout + .logout {
+  margin-left: .75rem;
+}
+
+/* ============================================================
+   Card
+   ============================================================ */
 .card {
-  background: #f6f3ee;
+  background: var(--bg-card);
   border-radius: 16px;
   padding: 1.5rem 1.25rem;
   box-shadow: 0 1px 2px rgba(0,0,0,.04);
   text-align: center;
 }
 
-/* Totale */
 .card.totale h2 {
   font-size: 1rem;
   font-weight: 500;
@@ -59,55 +99,101 @@ body {
 
 .dettaglio {
   font-size: .95rem;
-  color: #666;
+  color: var(--text-muted);
 }
 
-/* Riga bottoni */
-.riga-bottoni {
-  display: flex;
-  gap: 1rem;
-}
-
-.colonna {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: .75rem;
-  background: #f6f3ee;
-  border-radius: 16px;
-  padding: 1.25rem 1rem;
-  box-shadow: 0 1px 2px rgba(0,0,0,.04);
-}
-
-.label-tipo {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #333;
-}
-
+/* ============================================================
+   Bottoni
+   ============================================================ */
 .btn-segna {
   width: 100%;
   padding: .75rem 1rem;
   border: none;
   border-radius: 12px;
-  background: #d9c7b8;
-  color: #2b2b2b;
+  background: var(--btn-neutral);
+  color: var(--text);
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background .15s ease, transform .1s ease;
+  transition: background .15s ease, transform .1s ease, opacity .15s ease;
+  text-decoration: none;
+  display: inline-block;
 }
 
 .btn-segna:hover {
-  background: #cbb6a4;
+  background: var(--btn-neutral-hover);
 }
 
 .btn-segna:active {
   transform: scale(.97);
 }
 
-/* Recenti */
+.btn-segna:disabled,
+.btn-caffe:disabled,
+.btn-dek:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+/* Griglia bottoni dentro la card gettoni */
+.riga-bottoni {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.colonna {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: .5rem;
+}
+
+.label-tipo {
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  color: #333;
+}
+
+.btn-caffe,
+.btn-dek {
+  width: 100%;
+  padding: 1rem 1.25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fff;
+  border: none;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background .15s ease, transform .1s ease, opacity .15s ease;
+}
+
+.btn-caffe {
+  background: var(--coffee);
+}
+
+.btn-caffe:hover {
+  background: var(--coffee-hover);
+}
+
+.btn-dek {
+  background: var(--dek);
+}
+
+.btn-dek:hover {
+  background: var(--dek-hover);
+}
+
+.btn-caffe:active,
+.btn-dek:active {
+  transform: scale(.97);
+}
+
+/* ============================================================
+   Ultime erogazioni
+   ============================================================ */
 .card.recenti {
   text-align: left;
 }
@@ -136,10 +222,19 @@ body {
   color: #999;
 }
 
+/* ============================================================
+   Messaggi e form
+   ============================================================ */
 .errore {
   margin-top: .75rem;
   font-size: .9rem;
-  color: #b00020;
+  color: var(--danger);
+}
+
+.successo {
+  color: var(--success);
+  font-size: .95rem;
+  margin: .5rem 0;
 }
 
 .form-login {
@@ -148,24 +243,17 @@ body {
   gap: .75rem;
   margin-top: 1rem;
 }
+
 .form-login input {
   padding: .75rem;
   border-radius: 10px;
   border: 1px solid #ccc;
   font-size: 1rem;
 }
-.logout {
-  float: right;
-  font-size: .9rem;
-  color: #666;
-  text-decoration: none;
-}
-.successo {
-  color: #1b7f3a;
-  font-size: .95rem;
-  margin: .5rem 0;
-}
 
+/* ============================================================
+   Area amministratore
+   ============================================================ */
 .card.admin {
   text-align: left;
 }
@@ -173,6 +261,27 @@ body {
 .card.admin h3 {
   margin-bottom: .75rem;
 }
+
+.admin-nota {
+  margin-top: 1rem;
+}
+
+.admin-links {
+  display: flex;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-top: .75rem;
+}
+
+.admin-links .btn-segna {
+  flex: 1;
+  min-width: 140px;
+  text-align: center;
+}
+
+/* ============================================================
+   Tabelle admin
+   ============================================================ */
 .tabella-wrap {
   overflow-x: auto;
 }
@@ -186,7 +295,7 @@ body {
 .tabella-utenti th,
 .tabella-utenti td {
   padding: .5rem .6rem;
-  border-bottom: 1px solid #e3ddd5;
+  border-bottom: 1px solid var(--border-soft);
   text-align: left;
   vertical-align: middle;
 }
@@ -216,45 +325,8 @@ body {
   font-size: .9rem;
 }
 
-.btn-segna:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-}
-
-.logout + .logout {
-  margin-left: .75rem;
-}
-.intestazione-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.logout {
-  font-size: .9rem;
-  color: #666;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.admin-links {
-  display: flex;
-  gap: .75rem;
-  flex-wrap: wrap;
-  margin-top: .75rem;
-}
-
-.admin-links .btn-segna {
-  text-decoration: none;
-  display: inline-block;
-  text-align: center;
-  flex: 1;
-  min-width: 140px;
-}
-
 .nota {
   margin-top: .75rem;
   font-size: .85rem;
-  color: #666;
+  color: var(--text-muted);
 }

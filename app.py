@@ -336,19 +336,93 @@ def logout():
     logout_user()
     return redirect(url_for("login"))
 
+def get_stock_stats(d: date_cls):
+    """Caricati ed erogati per tipo nella giornata scelta."""
+    start, end = day_window_utc(d)
+
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT kind, COALESCE(SUM(qty),0) AS q FROM stock_loads "
+                "WHERE loaded_at >= %s AND loaded_at < %s GROUP BY kind",
+                (start, end),
+            )
+            loaded = {r["kind"]: int(r["q"] or 0) for r in cur.fetchall()}
+
+            cur.execute(
+                "SELECT "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
+                "FROM coffees WHERE created_at >= %s AND created_at < %s",
+                (start, end),
+            )
+            row = cur.fetchone() or {}
+            served_n = int(row.get("n") or 0)
+            served_d = int(row.get("dc") or 0)
+
+    loaded_n = loaded.get("normale", 0)
+    loaded_d = loaded.get("decaffeinato", 0)
+
+    return {
+        "date": d.isoformat(),
+        "loaded_normale": loaded_n,
+        "loaded_decaf": loaded_d,
+        "served_normale": served_n,
+        "served_decaf": served_d,
+        "residuo_normale": loaded_n - served_n,
+        "residuo_decaf": loaded_d - served_d,
+    }
+
+def get_stock_totals():
+    """Storico complessivo caricato ed erogato, per tipo."""
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT kind, COALESCE(SUM(qty),0) AS q FROM stock_loads GROUP BY kind"
+            )
+            loaded = {r["kind"]: int(r["q"] or 0) for r in cur.fetchall()}
+
+            cur.execute(
+                "SELECT "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
+                "FROM coffees"
+            )
+            row = cur.fetchone() or {}
+            served_n = int(row.get("n") or 0)
+            served_d = int(row.get("dc") or 0)
+
+    loaded_n = loaded.get("normale", 0)
+    loaded_d = loaded.get("decaffeinato", 0)
+
+    return {
+        "loaded_normale": loaded_n,
+        "loaded_decaf": loaded_d,
+        "served_normale": served_n,
+        "served_decaf": served_d,
+        "residuo_normale": loaded_n - served_n,
+        "residuo_decaf": loaded_d - served_d,
+    }
+
 # --- Dashboard ---
 @app.get("/")
 @login_required
 def home():
     if current_user.is_admin:
-        stats = get_day_stats(datetime.now(TZ).date())
+        today = datetime.now(TZ).date()
+        stats = get_day_stats(today)
         total_available = get_total_tokens_available()
+        stock_today = get_stock_stats(today)
+        stock_all = get_stock_totals()
         return render_template(
             "index.html",
             is_admin=True,
             registration_enabled=is_registration_enabled(),
             admin_stats=stats,
             total_available=total_available,
+            stock_today=stock_today,
+            stock_all=stock_all,
+            today_iso=today.isoformat(),
         )
     return render_template(
         "index.html",
@@ -482,6 +556,45 @@ def admin_report():
         selected_date=d.isoformat(),
         today=datetime.now(TZ).date().isoformat(),
     )
+
+@app.post("/admin/stock-load")
+@login_required
+def admin_stock_load():
+    if not current_user.is_admin:
+        abort(403)
+
+    try:
+        qty_n = int(request.form.get("qty_normale", 0) or 0)
+        qty_d = int(request.form.get("qty_decaf", 0) or 0)
+        d_str = request.form.get("date", "").strip()
+        d = datetime.strptime(d_str, "%Y-%m-%d").date() if d_str else datetime.now(TZ).date()
+    except ValueError:
+        flash("Valori non validi")
+        return redirect(url_for("home"))
+
+    if qty_n < 0 or qty_d < 0 or (qty_n == 0 and qty_d == 0):
+        flash("Inserisci almeno una quantità positiva")
+        return redirect(url_for("home"))
+
+    # Carico datato: usiamo mezzogiorno locale per evitare ambiguità di fuso
+    loaded_at_local = datetime(d.year, d.month, d.day, 12, 0, 0, tzinfo=TZ)
+    loaded_at_utc = loaded_at_local.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            if qty_n > 0:
+                cur.execute(
+                    "INSERT INTO stock_loads (kind, qty, loaded_at) VALUES ('normale', %s, %s)",
+                    (qty_n, loaded_at_utc),
+                )
+            if qty_d > 0:
+                cur.execute(
+                    "INSERT INTO stock_loads (kind, qty, loaded_at) VALUES ('decaffeinato', %s, %s)",
+                    (qty_d, loaded_at_utc),
+                )
+
+    flash(f"Carico registrato per il {d.isoformat()}: {qty_n} normali, {qty_d} dek")
+    return redirect(url_for("home"))
 
 # --- API ---
 @app.get("/api/summary")

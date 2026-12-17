@@ -363,3 +363,99 @@ body {
   font-size: .85rem;
   color: var(--text-muted);
 }
+/* ============================================================
+   Area magazzino admin
+   ============================================================ */
+.form-magazzino {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.form-magazzino label {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  font-size: .9rem;
+  color: #444;
+  text-align: left;
+}
+
+.form-magazzino label:first-child {
+  grid-column: 1 / -1;
+}
+
+.form-magazzino input {
+  padding: .6rem;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 1rem;
+}
+
+.form-magazzino button {
+  grid-column: 1 / -1;
+}
+
+.magazzino-riepilogo {
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.magazzino-riepilogo h4 {
+  font-size: .95rem;
+  font-weight: 700;
+  margin-bottom: .4rem;
+}
+
+.magazzino-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: .75rem;
+  text-align: center;
+}
+
+.mag-label {
+  font-size: .9rem;
+  font-weight: 600;
+  color: #444;
+}
+
+.mag-value {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  margin: .25rem 0;
+}
+
+.mag-sub {
+  font-size: .8rem;
+  color: #666;
+}
+
+.riepilogo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6rem 1rem;
+  margin-top: .75rem;
+  text-align: left;
+}
+
+.riepilogo-grid > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px dashed var(--border-soft);
+  padding-bottom: .35rem;
+}
+
+.riepilogo-grid > div:last-child {
+  grid-column: 1 / -1;
+  border-bottom: none;
+}
+
+.riepilogo-grid span {
+  font-size: .9rem;
+  color: #555;
+}

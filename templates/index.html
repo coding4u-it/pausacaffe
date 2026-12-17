@@ -25,43 +25,7 @@
       {% endif %}
     {% endwith %}
 
-        {% if is_admin %}
-
-      <section class="card admin">
-        <h3>Gettoni utenti</h3>
-        <div class="tabella-wrap">
-          <table class="tabella-utenti tabella-gettoni">
-            <thead>
-              <tr>
-                <th>Utente</th>
-                <th class="num">Disponibili</th>
-                <th class="num">Acquistati oggi</th>
-                <th class="num">Spesi oggi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for u in users_table %}
-              <tr>
-                <td>{{ u.username }}</td>
-                <td class="num">{{ u.tokens }}</td>
-                <td class="num">{{ u.granted }}</td>
-                <td class="num">{{ u.spent }}</td>
-              </tr>
-              {% else %}
-              <tr><td colspan="4" class="vuoto">Nessun utente registrato.</td></tr>
-              {% endfor %}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th>Totale</th>
-                <th class="num">{{ users_totals.tokens }}</th>
-                <th class="num">{{ users_totals.granted }}</th>
-                <th class="num">{{ users_totals.spent }}</th>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </section>
+    {% if is_admin %}
 
       <section class="card admin">
         <details class="magazzino-details">
@@ -117,6 +81,45 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="card admin">
+        <details class="magazzino-details">
+          <summary>Gettoni utenti</summary>
+
+          <div class="tabella-wrap" style="margin-top:.75rem;">
+            <table class="tabella-utenti tabella-gettoni">
+              <thead>
+                <tr>
+                  <th>Utente</th>
+                  <th class="num">Disponibili</th>
+                  <th class="num">Acquistati oggi</th>
+                  <th class="num">Spesi oggi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for u in users_table %}
+                <tr>
+                  <td>{{ u.username }}</td>
+                  <td class="num">{{ u.tokens }}</td>
+                  <td class="num">{{ u.granted }}</td>
+                  <td class="num">{{ u.spent }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="vuoto">Nessun utente registrato.</td></tr>
+                {% endfor %}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th>Totale</th>
+                  <th class="num">{{ users_totals.tokens }}</th>
+                  <th class="num">{{ users_totals.granted }}</th>
+                  <th class="num">{{ users_totals.spent }}</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </details>
       </section>
 
       <section class="card admin">

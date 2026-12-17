@@ -364,37 +364,70 @@ body {
   color: var(--text-muted);
 }
 /* ============================================================
-   Area magazzino admin
+   Carico magazzino (details/summary)
    ============================================================ */
+.magazzino-details summary {
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 700;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .25rem 0;
+}
+
+.magazzino-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.magazzino-details summary::after {
+  content: "+";
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #666;
+}
+
+.magazzino-details[open] summary::after {
+  content: "–";
+}
+
 .form-magazzino {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: .75rem;
   margin-top: .75rem;
 }
 
-.form-magazzino label {
+.form-row-full,
+.form-row-two label {
   display: flex;
   flex-direction: column;
   gap: .35rem;
   font-size: .9rem;
   color: #444;
   text-align: left;
+  min-width: 0;
 }
 
-.form-magazzino label:first-child {
-  grid-column: 1 / -1;
+.form-row-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
 }
 
 .form-magazzino input {
+  width: 100%;
+  max-width: 100%;
   padding: .6rem;
   border-radius: 10px;
   border: 1px solid #ccc;
   font-size: 1rem;
+  box-sizing: border-box;
 }
 
 .form-magazzino button {
-  grid-column: 1 / -1;
+  width: 100%;
 }
 
 .magazzino-riepilogo {
@@ -408,6 +441,10 @@ body {
   margin-bottom: .4rem;
 }
 
+.magazzino-riepilogo p {
+  font-size: .9rem;
+  line-height: 1.5;
+}
 .magazzino-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

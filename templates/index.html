@@ -32,33 +32,40 @@
         <div class="numero-grande">{{ total_available }}</div>
       </section>
 
-      <section class="card admin">
-        <h3>Carico magazzino</h3>
-        <form method="POST" action="{{ url_for('admin_stock_load') }}" class="form-magazzino">
-          <label>
-            Data
-            <input type="date" name="date" value="{{ today_iso }}" required>
-          </label>
-          <label>
-            Caffè Normale
-            <input type="number" name="qty_normale" min="0" value="0">
-          </label>
-          <label>
-            Caffè Dek
-            <input type="number" name="qty_decaf" min="0" value="0">
-          </label>
-          <button type="submit" class="btn-segna">Registra carico</button>
-        </form>
+            <section class="card admin">
+        <details class="magazzino-details">
+          <summary>Carico magazzino</summary>
 
-        <div class="magazzino-riepilogo">
-          <h4>Magazzino di oggi ({{ stock_today.date }})</h4>
-          <p>
-            <span class="det-normale">Normale: {{ stock_today.loaded_normale }} caricati,
-            {{ stock_today.served_normale }} erogati</span><br>
-            <span class="det-dek">Dek: {{ stock_today.loaded_decaf }} caricati,
-            {{ stock_today.served_decaf }} erogati</span>
-          </p>
-        </div>
+          <form method="POST" action="{{ url_for('admin_stock_load') }}" class="form-magazzino">
+            <label class="form-row-full">
+              Data
+              <input type="date" name="date" value="{{ today_iso }}" required>
+            </label>
+
+            <div class="form-row-two">
+              <label>
+                Caffè Normale
+                <input type="number" name="qty_normale" min="0" value="0">
+              </label>
+              <label>
+                Caffè Dek
+                <input type="number" name="qty_decaf" min="0" value="0">
+              </label>
+            </div>
+
+            <button type="submit" class="btn-segna">Registra carico</button>
+          </form>
+
+          <div class="magazzino-riepilogo">
+            <h4>Magazzino di oggi ({{ stock_today.date }})</h4>
+            <p>
+              <span class="det-normale">Normale: {{ stock_today.loaded_normale }} caricati,
+              {{ stock_today.served_normale }} erogati</span><br>
+              <span class="det-dek">Dek: {{ stock_today.loaded_decaf }} caricati,
+              {{ stock_today.served_decaf }} erogati</span>
+            </p>
+          </div>
+        </details>
       </section>
 
       <section class="card admin">

@@ -337,17 +337,17 @@ def logout():
     return redirect(url_for("login"))
 
 def get_stock_stats(d: date_cls):
-    """Caricati ed erogati per tipo nella giornata scelta."""
     start, end = day_window_utc(d)
 
     with connect_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT kind, COALESCE(SUM(qty),0) AS q FROM stock_loads "
+                "SELECT kind, COALESCE(SUM(qty),0) AS q, COALESCE(SUM(cost),0) AS c "
+                "FROM stock_loads "
                 "WHERE loaded_at >= %s AND loaded_at < %s GROUP BY kind",
                 (start, end),
             )
-            loaded = {r["kind"]: int(r["q"] or 0) for r in cur.fetchall()}
+            loaded = {r["kind"]: (int(r["q"] or 0), float(r["c"] or 0)) for r in cur.fetchall()}
 
             cur.execute(
                 "SELECT "
@@ -360,27 +360,32 @@ def get_stock_stats(d: date_cls):
             served_n = int(row.get("n") or 0)
             served_d = int(row.get("dc") or 0)
 
-    loaded_n = loaded.get("normale", 0)
-    loaded_d = loaded.get("decaffeinato", 0)
+    ln, cn = loaded.get("normale", (0, 0.0))
+    ld, cd = loaded.get("decaffeinato", (0, 0.0))
 
     return {
         "date": d.isoformat(),
-        "loaded_normale": loaded_n,
-        "loaded_decaf": loaded_d,
+        "loaded_normale": ln,
+        "loaded_decaf": ld,
+        "cost_normale": cn,
+        "cost_decaf": cd,
+        "unit_normale": (cn / ln) if ln else 0.0,
+        "unit_decaf": (cd / ld) if ld else 0.0,
         "served_normale": served_n,
         "served_decaf": served_d,
-        "residuo_normale": loaded_n - served_n,
-        "residuo_decaf": loaded_d - served_d,
+        "residuo_normale": ln - served_n,
+        "residuo_decaf": ld - served_d,
     }
 
+
 def get_stock_totals():
-    """Storico complessivo caricato ed erogato, per tipo."""
     with connect_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT kind, COALESCE(SUM(qty),0) AS q FROM stock_loads GROUP BY kind"
+                "SELECT kind, COALESCE(SUM(qty),0) AS q, COALESCE(SUM(cost),0) AS c "
+                "FROM stock_loads GROUP BY kind"
             )
-            loaded = {r["kind"]: int(r["q"] or 0) for r in cur.fetchall()}
+            loaded = {r["kind"]: (int(r["q"] or 0), float(r["c"] or 0)) for r in cur.fetchall()}
 
             cur.execute(
                 "SELECT "
@@ -392,16 +397,20 @@ def get_stock_totals():
             served_n = int(row.get("n") or 0)
             served_d = int(row.get("dc") or 0)
 
-    loaded_n = loaded.get("normale", 0)
-    loaded_d = loaded.get("decaffeinato", 0)
+    ln, cn = loaded.get("normale", (0, 0.0))
+    ld, cd = loaded.get("decaffeinato", (0, 0.0))
 
     return {
-        "loaded_normale": loaded_n,
-        "loaded_decaf": loaded_d,
+        "loaded_normale": ln,
+        "loaded_decaf": ld,
+        "cost_normale": cn,
+        "cost_decaf": cd,
+        "unit_normale": (cn / ln) if ln else 0.0,
+        "unit_decaf": (cd / ld) if ld else 0.0,
         "served_normale": served_n,
         "served_decaf": served_d,
-        "residuo_normale": loaded_n - served_n,
-        "residuo_decaf": loaded_d - served_d,
+        "residuo_normale": ln - served_n,
+        "residuo_decaf": ld - served_d,
     }
 
 # --- Dashboard ---
@@ -610,36 +619,44 @@ def admin_stock_load():
         abort(403)
 
     try:
-        qty_n = int(request.form.get("qty_normale", 0) or 0)
-        qty_d = int(request.form.get("qty_decaf", 0) or 0)
+        kind = request.form.get("kind", "").strip()
+        qty = int(request.form.get("qty", 0) or 0)
+        cost = float(request.form.get("cost", 0) or 0)
         d_str = request.form.get("date", "").strip()
         d = datetime.strptime(d_str, "%Y-%m-%d").date() if d_str else datetime.now(TZ).date()
     except ValueError:
         flash("Valori non validi")
         return redirect(url_for("home"))
 
-    if qty_n < 0 or qty_d < 0 or (qty_n == 0 and qty_d == 0):
-        flash("Inserisci almeno una quantità positiva")
+    if kind not in ("normale", "decaffeinato"):
+        flash("Tipo caffè non valido")
         return redirect(url_for("home"))
 
-    # Carico datato: usiamo mezzogiorno locale per evitare ambiguità di fuso
+    if qty <= 0:
+        flash("La quantità deve essere maggiore di zero")
+        return redirect(url_for("home"))
+
+    if cost < 0:
+        flash("L'importo non può essere negativo")
+        return redirect(url_for("home"))
+
     loaded_at_local = datetime(d.year, d.month, d.day, 12, 0, 0, tzinfo=TZ)
     loaded_at_utc = loaded_at_local.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
     with connect_db() as conn:
         with conn.cursor() as cur:
-            if qty_n > 0:
-                cur.execute(
-                    "INSERT INTO stock_loads (kind, qty, loaded_at) VALUES ('normale', %s, %s)",
-                    (qty_n, loaded_at_utc),
-                )
-            if qty_d > 0:
-                cur.execute(
-                    "INSERT INTO stock_loads (kind, qty, loaded_at) VALUES ('decaffeinato', %s, %s)",
-                    (qty_d, loaded_at_utc),
-                )
+            cur.execute(
+                "INSERT INTO stock_loads (kind, qty, cost, loaded_at) "
+                "VALUES (%s, %s, %s, %s)",
+                (kind, qty, cost, loaded_at_utc),
+            )
 
-    flash(f"Carico registrato per il {d.isoformat()}: {qty_n} normali, {qty_d} dek")
+    unit = cost / qty if qty else 0
+    tipo_label = "Normale" if kind == "normale" else "Dek"
+    flash(
+        f"Carico {tipo_label} registrato per il {d.isoformat()}: "
+        f"{qty} pz, € {cost:.2f} (€ {unit:.2f}/caffè)"
+    )
     return redirect(url_for("home"))
 
 # --- API ---

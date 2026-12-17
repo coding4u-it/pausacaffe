@@ -27,7 +27,7 @@
 
     {% if is_admin %}
 
-      <section class="card admin">
+            <section class="card admin">
         <details class="magazzino-details">
           <summary>Carico magazzino</summary>
 
@@ -37,14 +37,22 @@
               <input type="date" name="date" value="{{ today_iso }}" required>
             </label>
 
+            <label class="form-row-full">
+              Tipo caffè
+              <select name="kind" required>
+                <option value="normale">Normale</option>
+                <option value="decaffeinato">Dek</option>
+              </select>
+            </label>
+
             <div class="form-row-two">
               <label>
-                Caffè Normale
-                <input type="number" name="qty_normale" min="0" value="0">
+                Numero
+                <input type="number" name="qty" min="1" value="1" required>
               </label>
               <label>
-                Caffè Dek
-                <input type="number" name="qty_decaf" min="0" value="0">
+                Importo totale (€)
+                <input type="number" name="cost" min="0" step="0.01" value="0.00" required>
               </label>
             </div>
 
@@ -54,10 +62,16 @@
           <div class="magazzino-riepilogo">
             <h4>Magazzino di oggi ({{ stock_today.date }})</h4>
             <p>
-              <span class="det-normale">Normale: {{ stock_today.loaded_normale }} caricati,
-              {{ stock_today.served_normale }} erogati</span><br>
-              <span class="det-dek">Dek: {{ stock_today.loaded_decaf }} caricati,
-              {{ stock_today.served_decaf }} erogati</span>
+              <span class="det-normale">
+                Normale: {{ stock_today.loaded_normale }} caricati,
+                {{ stock_today.served_normale }} erogati —
+                costo {{ '%.2f'|format(stock_today.unit_normale) }} €/caffè
+              </span><br>
+              <span class="det-dek">
+                Dek: {{ stock_today.loaded_decaf }} caricati,
+                {{ stock_today.served_decaf }} erogati —
+                costo {{ '%.2f'|format(stock_today.unit_decaf) }} €/caffè
+              </span>
             </p>
           </div>
         </details>
@@ -70,14 +84,16 @@
             <div class="mag-label">Caffè Normale</div>
             <div class="mag-value det-normale">{{ stock_all.residuo_normale }}</div>
             <div class="mag-sub">
-              caricati {{ stock_all.loaded_normale }} · erogati {{ stock_all.served_normale }}
+              caricati {{ stock_all.loaded_normale }} · erogati {{ stock_all.served_normale }}<br>
+              costo {{ '%.2f'|format(stock_all.unit_normale) }} €/caffè
             </div>
           </div>
           <div class="mag-col">
             <div class="mag-label">Caffè Dek</div>
             <div class="mag-value det-dek">{{ stock_all.residuo_decaf }}</div>
             <div class="mag-sub">
-              caricati {{ stock_all.loaded_decaf }} · erogati {{ stock_all.served_decaf }}
+              caricati {{ stock_all.loaded_decaf }} · erogati {{ stock_all.served_decaf }}<br>
+              costo {{ '%.2f'|format(stock_all.unit_decaf) }} €/caffè
             </div>
           </div>
         </div>

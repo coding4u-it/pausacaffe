@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestione utenti · PausaCaffè</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=11">
 </head>
 <body>
   <main class="contenitore">
@@ -28,24 +28,24 @@
         <table class="tabella-utenti tabella-gestione">
           <thead>
             <tr>
-              <th>Username</th>
-              <th class="num">Gettoni</th>
-              <th class="num">Totale<br><span class="th-sub">Normali – Dek</span></th>
-              <th>Assegna</th>
+              <th class="centro">Username</th>
+              <th class="centro">Gettoni</th>
+              <th class="centro">Totale<br><span class="th-sub">Normali – Dek</span></th>
+              <th class="centro">Assegna</th>
             </tr>
           </thead>
           <tbody>
             {% for u in users %}
             <tr>
-              <td>{{ u.username }}</td>
-              <td class="num"><strong>{{ u.tokens }}</strong></td>
-              <td class="num">{{ u.total_n }} – {{ u.total_d }}</td>
-              <td>
+              <td class="centro">{{ u.username }}</td>
+              <td class="centro"><strong>{{ u.tokens }}</strong></td>
+              <td class="centro">{{ u.total_n }} – {{ u.total_d }}</td>
+              <td class="centro">
                 <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens">
                   <input type="hidden" name="user_id" value="{{ u.id }}">
                   <input type="number" name="tokens" value="{{ u.tokens }}" min="0" required>
-                  <button name="action" value="set" class="btn-segna">Imposta</button>
-                  <button name="action" value="add" class="btn-segna">+ Aggiungi</button>
+                  <button name="action" value="set" class="btn-segna btn-set">Set</button>
+                  <button name="action" value="add" class="btn-segna btn-add">+Add</button>
                 </form>
               </td>
             </tr>
@@ -53,6 +53,14 @@
             <tr><td colspan="4" class="vuoto">Nessun utente registrato.</td></tr>
             {% endfor %}
           </tbody>
+          <tfoot>
+            <tr>
+              <th class="centro">Totale</th>
+              <th class="centro">{{ totals.tokens }}</th>
+              <th class="centro">{{ totals.normale }} – {{ totals.decaf }}</th>
+              <th></th>
+            </tr>
+          </tfoot>
         </table>
       </div>
 
@@ -60,8 +68,8 @@
         La colonna <strong>Totale</strong> indica i caffè erogati nel formato
         <strong>Normali – Dek</strong>.
         Il campo numerico contiene il saldo attuale:
-        <strong>Imposta</strong> lo sovrascrive,
-        <strong>+ Aggiungi</strong> lo incrementa del valore indicato.
+        <strong>Set</strong> lo sovrascrive,
+        <strong>+Add</strong> lo incrementa del valore indicato.
       </p>
     </section>
   </main>

@@ -511,10 +511,23 @@ def admin_users():
                 for r in cur.fetchall()
             }
 
+    tot_tokens = 0
+    tot_n = 0
+    tot_d = 0
+
     for u in users:
         u["total_n"], u["total_d"] = total_map.get(u["id"], (0, 0))
+        tot_tokens += int(u["tokens"] or 0)
+        tot_n += u["total_n"]
+        tot_d += u["total_d"]
 
-    return render_template("admin_users.html", users=users)
+    totals = {
+        "tokens": tot_tokens,
+        "normale": tot_n,
+        "decaf": tot_d,
+    }
+
+    return render_template("admin_users.html", users=users, totals=totals)
 
 @app.post("/admin/set-tokens")
 @login_required

@@ -60,7 +60,7 @@
             <button type="submit" class="btn-segna">Registra carico</button>
           </form>
 
-                    <div class="magazzino-riepilogo">
+          <div class="magazzino-riepilogo">
             <h4>Magazzino di oggi ({{ stock_today.date }})</h4>
             <div class="tabella-wrap">
               <table class="tabella-utenti tabella-magazzino">
@@ -101,17 +101,22 @@
           <div class="mag-col">
             <div class="mag-label">Caffè Normale</div>
             <div class="mag-value det-normale">{{ stock_all.residuo_normale }}</div>
-            <div class="mag-sub">
-              caricati {{ stock_all.loaded_normale }} · erogati {{ stock_all.served_normale }}<br>
-              costo {{ '%.2f'|format(stock_all.unit_normale) }} €/caffè
+            <div class="mag-dettagli">
+              <div>Caricati: <strong>{{ stock_all.loaded_normale }}</strong></div>
+              <div>Erogati: <strong>{{ stock_all.served_normale }}</strong></div>
+              <div>Costo acquisto: <strong>{{ '%.2f'|format(stock_all.cost_normale) }} €</strong></div>
+              <div>Costo vendita erogati: <strong>{{ '%.2f'|format(stock_all.served_normale * 0.50) }} €</strong></div>
             </div>
           </div>
+
           <div class="mag-col">
             <div class="mag-label">Caffè Dek</div>
             <div class="mag-value det-dek">{{ stock_all.residuo_decaf }}</div>
-            <div class="mag-sub">
-              caricati {{ stock_all.loaded_decaf }} · erogati {{ stock_all.served_decaf }}<br>
-              costo {{ '%.2f'|format(stock_all.unit_decaf) }} €/caffè
+            <div class="mag-dettagli">
+              <div>Caricati: <strong>{{ stock_all.loaded_decaf }}</strong></div>
+              <div>Erogati: <strong>{{ stock_all.served_decaf }}</strong></div>
+              <div>Costo acquisto: <strong>{{ '%.2f'|format(stock_all.cost_decaf) }} €</strong></div>
+              <div>Costo vendita erogati: <strong>{{ '%.2f'|format(stock_all.served_decaf * 0.50) }} €</strong></div>
             </div>
           </div>
         </div>

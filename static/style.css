@@ -543,7 +543,7 @@ body {
 }
 
 .form-tokens {
-  flex-direction: column;
+  flex-direction: flex;
   align-items: center;
 }
 
@@ -573,4 +573,19 @@ body {
     width: 100%;
     max-width: 180px;
   }
+}
+/* Colonna azioni: pulsanti impilati e stessa larghezza */
+.azioni-colonna {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  align-items: stretch;
+}
+
+.btn-azione {
+  width: 90px;
+  padding: .45rem .5rem;
+  font-size: .85rem;
+  text-align: center;
+  white-space: nowrap;
 }

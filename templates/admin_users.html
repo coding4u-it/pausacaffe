@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestione utenti · PausaCaffè</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=11">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=12">
 </head>
 <body>
   <main class="contenitore">
@@ -32,6 +32,7 @@
               <th class="centro">Gettoni</th>
               <th class="centro">Totale<br><span class="th-sub">Normali – Dek</span></th>
               <th class="centro">Assegna</th>
+              <th class="centro">Azioni</th>
             </tr>
           </thead>
           <tbody>
@@ -41,16 +42,20 @@
               <td class="centro"><strong>{{ u.tokens }}</strong></td>
               <td class="centro">{{ u.total_n }} – {{ u.total_d }}</td>
               <td class="centro">
-                <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens">
+                <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens" id="form-{{ u.id }}">
                   <input type="hidden" name="user_id" value="{{ u.id }}">
                   <input type="number" name="tokens" value="{{ u.tokens }}" min="0" required>
-                  <button name="action" value="set" class="btn-segna btn-set">Set</button>
-                  <button name="action" value="add" class="btn-segna btn-add">+Add</button>
                 </form>
+              </td>
+              <td class="centro">
+                <div class="azioni-colonna">
+                  <button type="submit" form="form-{{ u.id }}" name="action" value="set" class="btn-segna btn-azione">Set</button>
+                  <button type="submit" form="form-{{ u.id }}" name="action" value="add" class="btn-segna btn-azione">+Add</button>
+                </div>
               </td>
             </tr>
             {% else %}
-            <tr><td colspan="4" class="vuoto">Nessun utente registrato.</td></tr>
+            <tr><td colspan="5" class="vuoto">Nessun utente registrato.</td></tr>
             {% endfor %}
           </tbody>
           <tfoot>
@@ -58,6 +63,7 @@
               <th class="centro">Totale</th>
               <th class="centro">{{ totals.tokens }}</th>
               <th class="centro">{{ totals.normale }} – {{ totals.decaf }}</th>
+              <th></th>
               <th></th>
             </tr>
           </tfoot>

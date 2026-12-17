@@ -492,8 +492,6 @@ def admin_users():
     if not current_user.is_admin:
         abort(403)
 
-    start, end = today_window_utc()
-
     with connect_db() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -506,22 +504,14 @@ def admin_users():
                 "SELECT user_id, "
                 "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
                 "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
-                "FROM coffees WHERE created_at >= %s AND created_at < %s "
-                "GROUP BY user_id",
-                (start, end),
-            )
-            today_map = {r["user_id"]: (int(r["n"] or 0), int(r["dc"] or 0)) for r in cur.fetchall()}
-
-            cur.execute(
-                "SELECT user_id, "
-                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
-                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
                 "FROM coffees GROUP BY user_id"
             )
-            total_map = {r["user_id"]: (int(r["n"] or 0), int(r["dc"] or 0)) for r in cur.fetchall()}
+            total_map = {
+                r["user_id"]: (int(r["n"] or 0), int(r["dc"] or 0))
+                for r in cur.fetchall()
+            }
 
     for u in users:
-        u["today_n"], u["today_d"] = today_map.get(u["id"], (0, 0))
         u["total_n"], u["total_d"] = total_map.get(u["id"], (0, 0))
 
     return render_template("admin_users.html", users=users)

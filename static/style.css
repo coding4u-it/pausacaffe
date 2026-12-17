@@ -517,3 +517,54 @@ body {
   font-style: italic;
   padding: 1rem;
 }
+
+/* Tabella gestione utenti (più compatta) */
+.tabella-gestione th,
+.tabella-gestione td {
+  vertical-align: middle;
+}
+
+.tabella-gestione th.num,
+.tabella-gestione td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabella-gestione .th-sub {
+  font-weight: 400;
+  font-size: .75rem;
+  color: #666;
+}
+
+.form-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  align-items: center;
+}
+
+.form-tokens input[type="number"] {
+  width: 70px;
+  padding: .4rem .5rem;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  font-size: .95rem;
+}
+
+.form-tokens .btn-segna {
+  width: auto;
+  padding: .4rem .7rem;
+  font-size: .85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .form-tokens {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .form-tokens input[type="number"],
+  .form-tokens .btn-segna {
+    width: 100%;
+  }
+}

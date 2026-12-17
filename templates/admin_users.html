@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gestione utenti · PausaCaffè</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=10">
 </head>
 <body>
   <main class="contenitore">
@@ -25,13 +25,12 @@
 
     <section class="card">
       <div class="tabella-wrap">
-        <table class="tabella-utenti">
+        <table class="tabella-utenti tabella-gestione">
           <thead>
             <tr>
               <th>Username</th>
-              <th>Gettoni</th>
-              <th>Oggi (N – Dek)</th>
-              <th>Totale (N – Dek)</th>
+              <th class="num">Gettoni</th>
+              <th class="num">Totale<br><span class="th-sub">Normali – Dek</span></th>
               <th>Assegna</th>
             </tr>
           </thead>
@@ -39,9 +38,8 @@
             {% for u in users %}
             <tr>
               <td>{{ u.username }}</td>
-              <td><strong>{{ u.tokens }}</strong></td>
-              <td>{{ u.today_n }} – {{ u.today_d }}</td>
-              <td>{{ u.total_n }} – {{ u.total_d }}</td>
+              <td class="num"><strong>{{ u.tokens }}</strong></td>
+              <td class="num">{{ u.total_n }} – {{ u.total_d }}</td>
               <td>
                 <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens">
                   <input type="hidden" name="user_id" value="{{ u.id }}">
@@ -51,11 +49,20 @@
                 </form>
               </td>
             </tr>
+            {% else %}
+            <tr><td colspan="4" class="vuoto">Nessun utente registrato.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-      <p class="nota">Le colonne "Oggi" e "Totale" indicano i caffè erogati nel formato <strong>Normali – Decaffeinati</strong>. Il campo numerico contiene il saldo attuale: "Imposta" lo sovrascrive, "+ Aggiungi" lo incrementa del valore indicato.</p>
+
+      <p class="nota">
+        La colonna <strong>Totale</strong> indica i caffè erogati nel formato
+        <strong>Normali – Dek</strong>.
+        Il campo numerico contiene il saldo attuale:
+        <strong>Imposta</strong> lo sovrascrive,
+        <strong>+ Aggiungi</strong> lo incrementa del valore indicato.
+      </p>
     </section>
   </main>
 </body>

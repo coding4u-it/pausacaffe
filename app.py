@@ -410,25 +410,68 @@ def get_stock_totals():
 def home():
     if current_user.is_admin:
         today = datetime.now(TZ).date()
-        stats = get_day_stats(today)
-        total_available = get_total_tokens_available()
+        start, end = day_window_utc(today)
+
+        with connect_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, username, tokens FROM users "
+                    "WHERE is_admin = 0 AND is_active = 1 ORDER BY username"
+                )
+                users_rows = cur.fetchall()
+
+                cur.execute(
+                    "SELECT user_id, COALESCE(SUM(amount),0) AS g "
+                    "FROM token_grants "
+                    "WHERE amount > 0 AND created_at >= %s AND created_at < %s "
+                    "GROUP BY user_id",
+                    (start, end),
+                )
+                grants_today = {r["user_id"]: int(r["g"] or 0) for r in cur.fetchall()}
+
+                cur.execute(
+                    "SELECT user_id, COUNT(*) AS s "
+                    "FROM coffees "
+                    "WHERE created_at >= %s AND created_at < %s "
+                    "GROUP BY user_id",
+                    (start, end),
+                )
+                spent_today = {r["user_id"]: int(r["s"] or 0) for r in cur.fetchall()}
+
+        users_table = []
+        tot_tokens = tot_granted = tot_spent = 0
+        for u in users_rows:
+            t = int(u["tokens"] or 0)
+            g = grants_today.get(u["id"], 0)
+            s = spent_today.get(u["id"], 0)
+            users_table.append({
+                "id": u["id"],
+                "username": u["username"],
+                "tokens": t,
+                "granted": g,
+                "spent": s,
+            })
+            tot_tokens += t
+            tot_granted += g
+            tot_spent += s
+
         stock_today = get_stock_stats(today)
         stock_all = get_stock_totals()
+
         return render_template(
             "index.html",
             is_admin=True,
             registration_enabled=is_registration_enabled(),
-            admin_stats=stats,
-            total_available=total_available,
+            users_table=users_table,
+            users_totals={
+                "tokens": tot_tokens,
+                "granted": tot_granted,
+                "spent": tot_spent,
+            },
             stock_today=stock_today,
             stock_all=stock_all,
             today_iso=today.isoformat(),
         )
-    return render_template(
-        "index.html",
-        is_admin=False,
-        registration_enabled=is_registration_enabled(),
-    )
 
 # --- Admin: toggle registrazione ---
 @app.post("/admin/toggle-registration")

@@ -25,14 +25,45 @@
       {% endif %}
     {% endwith %}
 
-    {% if is_admin %}
+        {% if is_admin %}
 
-      <section class="card totale">
-        <h2>Gettoni disponibili (tutti gli utenti)</h2>
-        <div class="numero-grande">{{ total_available }}</div>
+      <section class="card admin">
+        <h3>Gettoni utenti</h3>
+        <div class="tabella-wrap">
+          <table class="tabella-utenti tabella-gettoni">
+            <thead>
+              <tr>
+                <th>Utente</th>
+                <th class="num">Disponibili</th>
+                <th class="num">Acquistati oggi</th>
+                <th class="num">Spesi oggi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for u in users_table %}
+              <tr>
+                <td>{{ u.username }}</td>
+                <td class="num">{{ u.tokens }}</td>
+                <td class="num">{{ u.granted }}</td>
+                <td class="num">{{ u.spent }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="vuoto">Nessun utente registrato.</td></tr>
+              {% endfor %}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Totale</th>
+                <th class="num">{{ users_totals.tokens }}</th>
+                <th class="num">{{ users_totals.granted }}</th>
+                <th class="num">{{ users_totals.spent }}</th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
       </section>
 
-            <section class="card admin">
+      <section class="card admin">
         <details class="magazzino-details">
           <summary>Carico magazzino</summary>
 
@@ -85,17 +116,6 @@
               caricati {{ stock_all.loaded_decaf }} · erogati {{ stock_all.served_decaf }}
             </div>
           </div>
-        </div>
-      </section>
-
-      <section class="card admin">
-        <h3>Riepilogo oggi</h3>
-        <div class="riepilogo-grid">
-          <div><span>Gettoni acquistati</span><strong>{{ admin_stats.granted }}</strong></div>
-          <div><span>Gettoni spesi</span><strong>{{ admin_stats.spent }}</strong></div>
-          <div><span>Normali erogati</span><strong class="det-normale">{{ admin_stats.normal }}</strong></div>
-          <div><span>Dek erogati</span><strong class="det-dek">{{ admin_stats.decaf }}</strong></div>
-          <div><span>Totali erogati</span><strong>{{ admin_stats.total }}</strong></div>
         </div>
       </section>
 

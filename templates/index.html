@@ -32,18 +32,19 @@
           <summary>Carico magazzino</summary>
 
           <form method="POST" action="{{ url_for('admin_stock_load') }}" class="form-magazzino">
-            <label class="form-row-full">
-              Data
-              <input type="date" name="date" value="{{ today_iso }}" required>
-            </label>
-
-            <label class="form-row-full">
-              Tipo caffè
-              <select name="kind" required>
-                <option value="normale">Normale</option>
-                <option value="decaffeinato">Dek</option>
-              </select>
-            </label>
+            <div class="form-row-two">
+              <label>
+                Data
+                <input type="date" name="date" value="{{ today_iso }}" required>
+              </label>
+              <label>
+                Tipo caffè
+                <select name="kind" required>
+                  <option value="normale">Normale</option>
+                  <option value="decaffeinato">Dek</option>
+                </select>
+              </label>
+            </div>
 
             <div class="form-row-two">
               <label>
@@ -59,20 +60,37 @@
             <button type="submit" class="btn-segna">Registra carico</button>
           </form>
 
-          <div class="magazzino-riepilogo">
+                    <div class="magazzino-riepilogo">
             <h4>Magazzino di oggi ({{ stock_today.date }})</h4>
-            <p>
-              <span class="det-normale">
-                Normale: {{ stock_today.loaded_normale }} caricati,
-                {{ stock_today.served_normale }} erogati —
-                costo {{ '%.2f'|format(stock_today.unit_normale) }} €/caffè
-              </span><br>
-              <span class="det-dek">
-                Dek: {{ stock_today.loaded_decaf }} caricati,
-                {{ stock_today.served_decaf }} erogati —
-                costo {{ '%.2f'|format(stock_today.unit_decaf) }} €/caffè
-              </span>
-            </p>
+            <div class="tabella-wrap">
+              <table class="tabella-utenti tabella-magazzino">
+                <thead>
+                  <tr>
+                    <th class="centro">Tipo caffè</th>
+                    <th class="centro">Caricati</th>
+                    <th class="centro">Costo/caffè</th>
+                    <th class="centro">Erogati</th>
+                    <th class="centro">Costo vendita<br><span class="th-sub">0,50 €/caffè</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="centro tipo-normale">Normale</td>
+                    <td class="centro">{{ stock_today.loaded_normale }}</td>
+                    <td class="centro">{{ '%.2f'|format(stock_today.unit_normale) }} €</td>
+                    <td class="centro">{{ stock_today.served_normale }}</td>
+                    <td class="centro">{{ '%.2f'|format(stock_today.served_normale * 0.50) }} €</td>
+                  </tr>
+                  <tr>
+                    <td class="centro tipo-dek">Dek</td>
+                    <td class="centro">{{ stock_today.loaded_decaf }}</td>
+                    <td class="centro">{{ '%.2f'|format(stock_today.unit_decaf) }} €</td>
+                    <td class="centro">{{ stock_today.served_decaf }}</td>
+                    <td class="centro">{{ '%.2f'|format(stock_today.served_decaf * 0.50) }} €</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </details>
       </section>

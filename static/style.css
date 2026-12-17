@@ -399,7 +399,12 @@ body {
   margin-top: .75rem;
 }
 
-.form-row-full,
+.form-row-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .75rem;
+}
+
 .form-row-two label {
   display: flex;
   flex-direction: column;
@@ -410,19 +415,15 @@ body {
   min-width: 0;
 }
 
-.form-row-two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: .75rem;
-}
-
-.form-magazzino input {
+.form-magazzino input,
+.form-magazzino select {
   width: 100%;
   max-width: 100%;
   padding: .6rem;
   border-radius: 10px;
   border: 1px solid #ccc;
   font-size: 1rem;
+  background: #fff;
   box-sizing: border-box;
 }
 
@@ -430,14 +431,44 @@ body {
   width: 100%;
 }
 
-.form-magazzino select {
-  width: 100%;
-  padding: .6rem;
-  border-radius: 10px;
-  border: 1px solid #ccc;
-  font-size: 1rem;
-  background: #fff;
-  box-sizing: border-box;
+/* Tabella magazzino di oggi */
+.tabella-magazzino th,
+.tabella-magazzino td {
+  font-weight: 400;              /* niente grassetto */
+  font-size: .9rem;
+}
+
+.tabella-magazzino thead th {
+  font-weight: 500;
+  color: #555;
+}
+
+.tabella-magazzino .th-sub {
+  font-weight: 400;
+  font-size: .75rem;
+  color: #666;
+}
+
+.tabella-magazzino .centro {
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Colori tipo caffè, senza grassetto */
+.tipo-normale {
+  color: var(--coffee);
+  font-weight: 400;
+}
+
+.tipo-dek {
+  color: var(--dek);
+  font-weight: 400;
+}
+
+@media (max-width: 420px) {
+  .form-row-two {
+    grid-template-columns: 1fr;
+  }
 }
 
 .magazzino-riepilogo {

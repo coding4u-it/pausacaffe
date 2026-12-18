@@ -17,6 +17,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 import pymysql
 
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 TZ = ZoneInfo("Europe/Rome")
@@ -37,7 +39,9 @@ def connect_db():
     return pymysql.connect(**DB_CONFIG)
 
 app = Flask(__name__)
-
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
+app.config["PREFERRED_URL_SCHEME"] = "https"
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("PAUSACAFFE_HTTPS", "1") == "1"
 app.config["SECRET_KEY"] = "pausacaffe-secret-key-fissa-2026-xyz"
 app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session_v2"
 app.config["SESSION_COOKIE_PATH"] = "/"
@@ -168,6 +172,23 @@ with connect_db() as conn:
                 INDEX idx_grants_user (user_id)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
         """)
+
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS stock_loads (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                kind ENUM('normale', 'decaffeinato') NOT NULL,
+                qty INT NOT NULL,
+                cost DECIMAL(10,2) NOT NULL DEFAULT 0,
+                loaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_stock_loaded (loaded_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        """)
+
+        cur.execute("SHOW COLUMNS FROM stock_loads LIKE 'cost'")
+        if not cur.fetchone():
+            cur.execute(
+                "ALTER TABLE stock_loads ADD COLUMN cost DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER qty"
+            )
 
         cur.execute(
             "INSERT IGNORE INTO settings (`key`, `value`) "
@@ -547,6 +568,13 @@ def home():
             stock_all=stock_all,
             today_iso=today.isoformat(),
         )
+
+    # Dashboard utente normale
+    return render_template(
+        "index.html",
+        is_admin=False,
+        registration_enabled=is_registration_enabled(),
+    )
 
 # --- Admin: toggle registrazione ---
 @app.post("/admin/toggle-registration")

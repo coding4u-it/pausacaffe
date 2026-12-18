@@ -3,37 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Report giornaliero · PausaCaffè</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <title>Report · PausaCaffè</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=16">
 </head>
 <body>
   <main class="contenitore">
     <header class="intestazione">
       <div class="intestazione-top">
-        <h1>☕ Report giornaliero</h1>
+        <h1>☕ Report</h1>
         <a href="{{ url_for('home') }}" class="logout">Dashboard</a>
       </div>
     </header>
 
     <section class="card">
-      <form method="GET" action="{{ url_for('admin_report') }}" class="form-login">
-        <label for="date">Data:</label>
-        <input type="date" id="date" name="date" value="{{ selected_date }}" max="{{ today }}">
+      <form method="GET" action="{{ url_for('admin_report') }}" class="form-magazzino">
+        <div class="form-row-two">
+          <label>
+            Periodo
+            <select name="period">
+              <option value="day"   {% if period == 'day' %}selected{% endif %}>Giornaliero</option>
+              <option value="week"  {% if period == 'week' %}selected{% endif %}>Settimanale</option>
+              <option value="month" {% if period == 'month' %}selected{% endif %}>Mensile</option>
+            </select>
+          </label>
+          <label>
+            Data di riferimento
+            <input type="date" name="date" value="{{ selected_date }}" max="{{ today }}">
+          </label>
+        </div>
         <button type="submit" class="btn-segna">Mostra</button>
       </form>
     </section>
 
     <section class="card totale">
-      <h2>Riepilogo del {{ stats.date }}</h2>
+      <h2>{{ period_label }} · {{ start_date }} → {{ end_date }}</h2>
       <div class="dettaglio" style="text-align:left;">
         <p>Gettoni acquistati: <strong>{{ stats.granted }}</strong></p>
         <p>Gettoni spesi: <strong>{{ stats.spent }}</strong></p>
-        <p>Caffè normali: <strong>{{ stats.normal }}</strong></p>
-        <p>Caffè decaffeinati: <strong>{{ stats.decaf }}</strong></p>
+        <p>Caffè normali: <strong class="det-normale">{{ stats.normal }}</strong></p>
+        <p>Caffè decaffeinati: <strong class="det-dek">{{ stats.decaf }}</strong></p>
         <p>Totali erogati: <strong>{{ stats.total }}</strong></p>
         <hr>
         <p>Gettoni disponibili adesso (tutti gli utenti): <strong>{{ total_available }}</strong></p>
       </div>
+    </section>
+
+    <section class="card totale">
+      <h2>Flusso di cassa</h2>
+      <div class="tabella-wrap">
+        <table class="tabella-utenti tabella-magazzino">
+          <thead>
+            <tr>
+              <th class="centro">Voce</th>
+              <th class="centro">Importo (€)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="centro">Entrate ({{ stats.total }} caffè × {{ '%.2f'|format(sale_price) }} €)</td>
+              <td class="centro">{{ '%.2f'|format(stats.entrate) }} €</td>
+            </tr>
+            <tr>
+              <td class="centro">Uscite (acquisti magazzino)</td>
+              <td class="centro">{{ '%.2f'|format(stats.uscite) }} €</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th class="centro">Saldo</th>
+              <th class="centro">{{ '%.2f'|format(stats.saldo) }} €</th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="nota">
+        Entrate calcolate a {{ '%.2f'|format(sale_price) }} € per caffè erogato.
+        Uscite = somma degli importi totali caricati a magazzino nel periodo.
+      </p>
     </section>
   </main>
 </body>

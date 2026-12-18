@@ -20,7 +20,7 @@ import pymysql
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 TZ = ZoneInfo("Europe/Rome")
-
+SALE_PRICE = 0.50   # € per caffè erogato
 load_dotenv(ROOT / ".env")
 
 DB_CONFIG = {
@@ -200,6 +200,72 @@ def day_window_utc(d: date_cls):
 
 def today_window_utc():
     return day_window_utc(datetime.now(TZ).date())
+
+def period_window_utc(mode: str, ref_date: date_cls):
+    """Restituisce (start_utc, end_utc, start_date, end_date) per day/week/month."""
+    if mode == "week":
+        start_date = ref_date - timedelta(days=ref_date.weekday())  # lunedì
+        end_date = start_date + timedelta(days=6)
+    elif mode == "month":
+        start_date = ref_date.replace(day=1)
+        if start_date.month == 12:
+            next_month = start_date.replace(year=start_date.year + 1, month=1, day=1)
+        else:
+            next_month = start_date.replace(month=start_date.month + 1, day=1)
+        end_date = next_month - timedelta(days=1)
+    else:
+        start_date = ref_date
+        end_date = ref_date
+
+    start_local = datetime(start_date.year, start_date.month, start_date.day, tzinfo=TZ)
+    end_local = datetime(end_date.year, end_date.month, end_date.day, tzinfo=TZ) + timedelta(days=1)
+
+    start_utc = start_local.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    end_utc = end_local.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    return start_utc, end_utc, start_date, end_date
+
+
+def get_period_stats(start_utc: str, end_utc: str):
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE(SUM(amount),0) AS g FROM token_grants "
+                "WHERE amount > 0 AND created_at >= %s AND created_at < %s",
+                (start_utc, end_utc),
+            )
+            granted = int(cur.fetchone()["g"] or 0)
+
+            cur.execute(
+                "SELECT "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc, "
+                "  COUNT(*) AS tot "
+                "FROM coffees WHERE created_at >= %s AND created_at < %s",
+                (start_utc, end_utc),
+            )
+            row = cur.fetchone() or {}
+            normal = int(row.get("n") or 0)
+            decaf = int(row.get("dc") or 0)
+            total = int(row.get("tot") or 0)
+
+            cur.execute(
+                "SELECT COALESCE(SUM(cost),0) AS c FROM stock_loads "
+                "WHERE loaded_at >= %s AND loaded_at < %s",
+                (start_utc, end_utc),
+            )
+            uscite = float(cur.fetchone()["c"] or 0)
+
+    entrate = total * SALE_PRICE
+    return {
+        "granted": granted,
+        "spent": total,
+        "normal": normal,
+        "decaf": decaf,
+        "total": total,
+        "uscite": uscite,
+        "entrate": entrate,
+        "saldo": entrate - uscite,
+    }
 
 # --- Statistiche ---
 def get_day_stats(d: date_cls):
@@ -588,12 +654,16 @@ def admin_set_tokens():
     flash(f"Gettoni aggiornati: {new_val} per l'utente ID {user_id}")
     return redirect(url_for("admin_users"))
 
-# --- Admin: report giornaliero ---
+# --- Admin: report generale ---
 @app.get("/admin/report")
 @login_required
 def admin_report():
     if not current_user.is_admin:
         abort(403)
+
+    period = request.args.get("period", "day")
+    if period not in ("day", "week", "month"):
+        period = "day"
 
     d_str = request.args.get("date", "")
     try:
@@ -601,15 +671,23 @@ def admin_report():
     except ValueError:
         d = datetime.now(TZ).date()
 
-    stats = get_day_stats(d)
+    start, end, start_date, end_date = period_window_utc(period, d)
+    stats = get_period_stats(start, end)
     total_available = get_total_tokens_available()
+
+    labels = {"day": "Giornaliero", "week": "Settimanale", "month": "Mensile"}
 
     return render_template(
         "admin_report.html",
         stats=stats,
         total_available=total_available,
+        period=period,
+        period_label=labels[period],
+        start_date=start_date.isoformat(),
+        end_date=end_date.isoformat(),
         selected_date=d.isoformat(),
         today=datetime.now(TZ).date().isoformat(),
+        sale_price=SALE_PRICE,
     )
 
 @app.post("/admin/stock-load")

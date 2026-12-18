@@ -17,8 +17,6 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 import pymysql
 
-from werkzeug.middleware.proxy_fix import ProxyFix
-
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 TZ = ZoneInfo("Europe/Rome")
@@ -39,6 +37,9 @@ def connect_db():
     return pymysql.connect(**DB_CONFIG)
 
 app = Flask(__name__)
+
+from werkzeug.middleware.proxy_fix import ProxyFix
+
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
 app.config["PREFERRED_URL_SCHEME"] = "https"
 app.config["SESSION_COOKIE_SECURE"] = os.getenv("PAUSACAFFE_HTTPS", "1") == "1"

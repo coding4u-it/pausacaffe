@@ -19,6 +19,18 @@ function formatEuro(value) {
   })} €`;
 }
 
+function formatPeriodDate(startIso, endIso) {
+  if (!startIso || !endIso) return '–';
+  const start = new Date(`${startIso}T12:00:00`);
+  const end = new Date(`${endIso}T12:00:00`);
+  const format = date => date.toLocaleDateString('it-IT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+  return startIso === endIso ? format(start) : `${format(start)} – ${format(end)}`;
+}
+
 function aggiornaRiepilogoPersonale() {
   const data = periodData && periodData[selectedPeriod];
   if (!data) return;
@@ -28,12 +40,16 @@ function aggiornaRiepilogoPersonale() {
   const elTotal = document.getElementById('periodo-total');
   const elCost = document.getElementById('periodo-cost');
   const elGranted = document.getElementById('periodo-granted');
+  const elRechargeCost = document.getElementById('periodo-recharge-cost');
+  const elDate = document.getElementById('periodo-date');
 
   if (elNormal) elNormal.textContent = Number(data.normal) || 0;
   if (elDecaf) elDecaf.textContent = Number(data.decaf) || 0;
   if (elTotal) elTotal.textContent = Number(data.total) || 0;
   if (elCost) elCost.textContent = formatEuro(data.cost);
   if (elGranted) elGranted.textContent = Number(data.granted) || 0;
+  if (elRechargeCost) elRechargeCost.textContent = formatEuro(data.recharge_cost);
+  if (elDate) elDate.textContent = formatPeriodDate(data.start_date, data.end_date);
 }
 
 function formattaDataOggi() {

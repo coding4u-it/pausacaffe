@@ -452,7 +452,7 @@ def get_day_stats(d: date_cls):
     }
 
 def get_user_period_stats(user_id: int, period: str, ref_date: date_cls):
-    start, end, _, _ = period_window_utc(period, ref_date)
+    start, end, start_date, end_date = period_window_utc(period, ref_date)
 
     with connect_db() as conn:
         with conn.cursor() as cur:
@@ -486,6 +486,9 @@ def get_user_period_stats(user_id: int, period: str, ref_date: date_cls):
         "total": total,
         "granted": granted,
         "cost": total * SALE_PRICE,
+        "recharge_cost": granted * SALE_PRICE,
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
     }
 
 def get_total_tokens_available():

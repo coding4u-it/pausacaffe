@@ -405,8 +405,19 @@ body {
 }
 
 .periodo-details summary {
-  color: #444;
-  font-size: .95rem;
+  color: #fff;
+  background: var(--success);
+  border-radius: 10px;
+  padding: .75rem .85rem;
+  font-size: 1rem;
+}
+
+.periodo-details summary::after {
+  color: #fff;
+}
+
+.periodo-details[open] summary {
+  border-radius: 10px 10px 0 0;
 }
 
 .periodo-tabs {

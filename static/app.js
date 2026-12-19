@@ -9,6 +9,32 @@ const elData      = document.getElementById('data-oggi');
 const elErrore    = document.getElementById('messaggio-errore');
 const btnNormale  = document.getElementById('btn-normale');
 const btnDecaf    = document.getElementById('btn-decaffeinato');
+let periodData = null;
+let selectedPeriod = 'day';
+
+function formatEuro(value) {
+  return `${Number(value || 0).toLocaleString('it-IT', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })} €`;
+}
+
+function aggiornaRiepilogoPersonale() {
+  const data = periodData && periodData[selectedPeriod];
+  if (!data) return;
+
+  const elNormal = document.getElementById('periodo-normal');
+  const elDecaf = document.getElementById('periodo-decaf');
+  const elTotal = document.getElementById('periodo-total');
+  const elCost = document.getElementById('periodo-cost');
+  const elGranted = document.getElementById('periodo-granted');
+
+  if (elNormal) elNormal.textContent = Number(data.normal) || 0;
+  if (elDecaf) elDecaf.textContent = Number(data.decaf) || 0;
+  if (elTotal) elTotal.textContent = Number(data.total) || 0;
+  if (elCost) elCost.textContent = formatEuro(data.cost);
+  if (elGranted) elGranted.textContent = Number(data.granted) || 0;
+}
 
 function formattaDataOggi() {
   const oggi = new Date();
@@ -49,6 +75,8 @@ async function aggiorna() {
     const decaf   = Number(dati.decaffeinato) || 0;
     const totale  = normale + decaf;
     const tokens  = Number(dati.tokens) || 0;
+    periodData = dati.periodi || null;
+    aggiornaRiepilogoPersonale();
 
     if (elTokens) elTokens.textContent = tokens;
     if (elTotale) elTotale.textContent = totale;
@@ -136,5 +164,16 @@ if (!IS_ADMIN) {
   if (btnDecaf) {
     btnDecaf.addEventListener('click', () => segna('decaffeinato'));
   }
+  document.querySelectorAll('.periodo-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      selectedPeriod = tab.dataset.period || 'day';
+      document.querySelectorAll('.periodo-tab').forEach(item => {
+        const active = item === tab;
+        item.classList.toggle('attivo', active);
+        item.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      aggiornaRiepilogoPersonale();
+    });
+  });
   aggiorna();
 }

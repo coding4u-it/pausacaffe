@@ -451,6 +451,43 @@ def get_day_stats(d: date_cls):
         "total": total,
     }
 
+def get_user_period_stats(user_id: int, period: str, ref_date: date_cls):
+    start, end, _, _ = period_window_utc(period, ref_date)
+
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT "
+                "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS normal, "
+                "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS decaf, "
+                "  COUNT(*) AS total "
+                "FROM coffees "
+                "WHERE user_id = %s AND voided_at IS NULL "
+                "AND created_at >= %s AND created_at < %s",
+                (user_id, start, end),
+            )
+            coffees = cur.fetchone() or {}
+
+            cur.execute(
+                "SELECT COALESCE(SUM(amount), 0) AS granted "
+                "FROM token_grants "
+                "WHERE user_id = %s AND event_type = 'grant' AND amount > 0 "
+                "AND created_at >= %s AND created_at < %s",
+                (user_id, start, end),
+            )
+            granted = int(cur.fetchone()["granted"] or 0)
+
+    normal = int(coffees.get("normal") or 0)
+    decaf = int(coffees.get("decaf") or 0)
+    total = int(coffees.get("total") or 0)
+    return {
+        "normal": normal,
+        "decaf": decaf,
+        "total": total,
+        "granted": granted,
+        "cost": total * SALE_PRICE,
+    }
+
 def get_total_tokens_available():
     with connect_db() as conn:
         with conn.cursor() as cur:
@@ -1091,6 +1128,11 @@ def admin_stock_load():
 @login_required
 def summary():
     start, end = today_window_utc()
+    today = datetime.now(TZ).date()
+    period_stats = {
+        period: get_user_period_stats(current_user.id, period, today)
+        for period in ("day", "week", "month")
+    }
 
     with connect_db() as conn:
         with conn.cursor() as cur:
@@ -1134,6 +1176,8 @@ def summary():
         "decaffeinato": decaf,
         "recenti": items,
         "tokens": current_user.tokens if not current_user.is_admin else 0,
+        "periodi": period_stats,
+        "sale_price": SALE_PRICE,
     })
 
 @app.post("/api/coffee")

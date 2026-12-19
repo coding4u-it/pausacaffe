@@ -400,6 +400,72 @@ body {
   content: "–";
 }
 
+.periodo-details {
+  margin-top: 1rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--border-soft);
+  text-align: left;
+}
+
+.periodo-details summary {
+  color: #444;
+  font-size: .95rem;
+}
+
+.periodo-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: .35rem;
+  margin-top: .75rem;
+}
+
+.periodo-tab {
+  border: 1px solid var(--border-soft);
+  border-radius: 9px;
+  background: #fff;
+  color: #555;
+  padding: .55rem .35rem;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.periodo-tab.attivo {
+  border-color: var(--coffee);
+  background: var(--coffee);
+  color: #fff;
+}
+
+.periodo-riepilogo {
+  margin-top: .75rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.periodo-riga {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .55rem .65rem;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: .9rem;
+  color: #555;
+}
+
+.periodo-riga:last-child {
+  border-bottom: none;
+}
+
+.periodo-riga strong {
+  color: #333;
+  text-align: right;
+  white-space: nowrap;
+}
+
 .form-magazzino {
   display: flex;
   flex-direction: column;

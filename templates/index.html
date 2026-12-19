@@ -246,6 +246,36 @@
         <h2>Totale Oggi</h2>
         <div id="totale" class="numero-grande">–</div>
         <div id="dettaglio" class="dettaglio">–</div>
+        <details class="magazzino-details periodo-details">
+          <summary>Riepilogo personale</summary>
+          <div class="periodo-tabs" role="tablist" aria-label="Periodo riepilogo">
+            <button type="button" class="periodo-tab attivo" data-period="day" role="tab" aria-selected="true">Oggi</button>
+            <button type="button" class="periodo-tab" data-period="week" role="tab" aria-selected="false">Settimana</button>
+            <button type="button" class="periodo-tab" data-period="month" role="tab" aria-selected="false">Mese</button>
+          </div>
+          <div class="periodo-riepilogo">
+            <div class="periodo-riga">
+              <span>Caffè Normali</span>
+              <strong id="periodo-normal">–</strong>
+            </div>
+            <div class="periodo-riga">
+              <span>Caffè Dek</span>
+              <strong id="periodo-decaf">–</strong>
+            </div>
+            <div class="periodo-riga">
+              <span>Totale caffè</span>
+              <strong id="periodo-total">–</strong>
+            </div>
+            <div class="periodo-riga">
+              <span>Costi caffè</span>
+              <strong id="periodo-cost">–</strong>
+            </div>
+            <div class="periodo-riga">
+              <span>Gettoni ricaricati</span>
+              <strong id="periodo-granted">–</strong>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section class="card recenti">

@@ -4,10 +4,12 @@ from zoneinfo import ZoneInfo
 import os
 import re
 import sys
+import csv
+import io
 
 from flask import (
     Flask, jsonify, request, render_template, redirect,
-    url_for, abort, flash, session
+    url_for, abort, flash, session, Response
 )
 from flask_login import (
     LoginManager, UserMixin, login_user,
@@ -340,6 +342,77 @@ def get_period_stats(start_utc: str, end_utc: str):
         "entrate": entrate,
         "saldo": entrate - uscite,
     }
+
+def get_report_series(start_utc: str, end_utc: str, start_date: date_cls, end_date: date_cls):
+    dates = []
+    current = start_date
+    while current <= end_date:
+        dates.append(current)
+        current += timedelta(days=1)
+
+    series = {
+        d.isoformat(): {
+            "normal": 0,
+            "decaf": 0,
+            "granted": 0,
+            "stock_cost": 0.0,
+        }
+        for d in dates
+    }
+
+    def local_date(value):
+        if isinstance(value, str):
+            value = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(TZ).date().isoformat()
+
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT kind, created_at FROM coffees "
+                "WHERE voided_at IS NULL "
+                "AND created_at >= %s AND created_at < %s",
+                (start_utc, end_utc),
+            )
+            for row in cur.fetchall():
+                key = local_date(row["created_at"])
+                if key in series:
+                    field = "normal" if row["kind"] == "normale" else "decaf"
+                    series[key][field] += 1
+
+            cur.execute(
+                "SELECT amount, created_at FROM token_grants "
+                "WHERE event_type = 'grant' AND amount > 0 "
+                "AND created_at >= %s AND created_at < %s",
+                (start_utc, end_utc),
+            )
+            for row in cur.fetchall():
+                key = local_date(row["created_at"])
+                if key in series:
+                    series[key]["granted"] += int(row["amount"] or 0)
+
+            cur.execute(
+                "SELECT cost, loaded_at FROM stock_loads "
+                "WHERE loaded_at >= %s AND loaded_at < %s",
+                (start_utc, end_utc),
+            )
+            for row in cur.fetchall():
+                key = local_date(row["loaded_at"])
+                if key in series:
+                    series[key]["stock_cost"] += float(row["cost"] or 0)
+
+    return [
+        {
+            "date": d.isoformat(),
+            "normal": values["normal"],
+            "decaf": values["decaf"],
+            "total": values["normal"] + values["decaf"],
+            "granted": values["granted"],
+            "stock_cost": values["stock_cost"],
+        }
+        for d, values in ((d, series[d.isoformat()]) for d in dates)
+    ]
 
 # --- Statistiche ---
 def get_day_stats(d: date_cls):
@@ -895,6 +968,7 @@ def admin_report():
     start, end, start_date, end_date = period_window_utc(period, d)
     stats = get_period_stats(start, end)
     total_available = get_total_tokens_available()
+    series = get_report_series(start, end, start_date, end_date)
 
     labels = {"day": "Giornaliero", "week": "Settimanale", "month": "Mensile"}
 
@@ -909,7 +983,61 @@ def admin_report():
         selected_date=d.isoformat(),
         today=datetime.now(TZ).date().isoformat(),
         sale_price=SALE_PRICE,
+        series=series,
     )
+
+@app.get("/admin/report.csv")
+@login_required
+def admin_report_csv():
+    if not current_user.is_admin:
+        abort(403)
+
+    period = request.args.get("period", "day")
+    if period not in ("day", "week", "month"):
+        period = "day"
+
+    d_str = request.args.get("date", "")
+    try:
+        d = datetime.strptime(d_str, "%Y-%m-%d").date() if d_str else datetime.now(TZ).date()
+    except ValueError:
+        d = datetime.now(TZ).date()
+
+    start, end, start_date, end_date = period_window_utc(period, d)
+    stats = get_period_stats(start, end)
+    series = get_report_series(start, end, start_date, end_date)
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, delimiter=";", lineterminator="\r\n")
+    writer.writerow(["PausaCaffè - Report"])
+    writer.writerow(["Periodo", period])
+    writer.writerow(["Dal", start_date.isoformat()])
+    writer.writerow(["Al", end_date.isoformat()])
+    writer.writerow([])
+    writer.writerow(["Voce", "Valore"])
+    writer.writerow(["Gettoni assegnati", stats["granted"]])
+    writer.writerow(["Gettoni spesi", stats["spent"]])
+    writer.writerow(["Caffè normali", stats["normal"]])
+    writer.writerow(["Caffè decaffeinati", stats["decaf"]])
+    writer.writerow(["Totali erogati", stats["total"]])
+    writer.writerow(["Entrate (€)", f'{stats["entrate"]:.2f}'.replace(".", ",")])
+    writer.writerow(["Uscite (€)", f'{stats["uscite"]:.2f}'.replace(".", ",")])
+    writer.writerow(["Saldo (€)", f'{stats["saldo"]:.2f}'.replace(".", ",")])
+    writer.writerow([])
+    writer.writerow(["Data", "Caffè normali", "Caffè decaffeinati", "Totali", "Gettoni assegnati", "Acquisti (€)"])
+    for row in series:
+        writer.writerow([
+            row["date"],
+            row["normal"],
+            row["decaf"],
+            row["total"],
+            row["granted"],
+            f'{row["stock_cost"]:.2f}'.replace(".", ","),
+        ])
+
+    filename = f"pausacaffe_{start_date.isoformat()}_{end_date.isoformat()}.csv"
+    response = Response("\ufeff" + output.getvalue(), mimetype="text/csv; charset=utf-8")
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 @app.post("/admin/stock-load")
 @login_required

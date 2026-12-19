@@ -22,6 +22,8 @@ Applicazione web Flask per la gestione della pausa caffè in ufficio: autenticaz
 - **Riepilogo magazzino di oggi**: tabella con caricati, costo/caffè, erogati e costo di vendita (0,50 €/caffè).
 - **Giacenza magazzino**: residuo attuale per tipo, caricati, erogati, costo d'acquisto e costo di vendita degli erogati.
 - **Report giornaliero**: selezione data e riepilogo di gettoni acquistati, spesi, caffè normali/dek e totali erogati.
+- **Analisi periodica**: grafici per consumi normali/Dek, distribuzione dei consumi e gettoni assegnati.
+- **Esportazione CSV**: download dei dati giornalieri e dei totali del periodo selezionato.
 
 ---
 

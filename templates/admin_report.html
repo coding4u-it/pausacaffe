@@ -33,6 +33,9 @@
         </div>
         <button type="submit" class="btn-segna">Mostra</button>
       </form>
+      <a class="btn-segna report-export" href="{{ url_for('admin_report_csv', period=period, date=selected_date) }}">
+        Esporta CSV
+      </a>
     </section>
 
     <section class="card totale">
@@ -81,6 +84,29 @@
         Uscite = somma degli importi totali caricati a magazzino nel periodo.
       </p>
     </section>
+
+    <section class="card totale">
+      <h2>Consumi giornalieri</h2>
+      <canvas id="consumi-chart" class="report-chart" role="img"
+        aria-label="Grafico dei caffè normali e decaffeinati nel periodo"></canvas>
+    </section>
+
+    <section class="card totale">
+      <h2>Tipologia consumi</h2>
+      <canvas id="tipologia-chart" class="report-chart report-chart-small" role="img"
+        aria-label="Grafico a torta dei consumi normali e decaffeinati"></canvas>
+    </section>
+
+    <section class="card totale">
+      <h2>Gettoni assegnati</h2>
+      <canvas id="gettoni-chart" class="report-chart" role="img"
+        aria-label="Grafico dei gettoni assegnati nel periodo"></canvas>
+    </section>
+
+    <script>
+      window.REPORT_SERIES = {{ series | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='report.js') }}?v=1"></script>
   </main>
 </body>
 </html>

@@ -439,6 +439,22 @@ body {
   width: 100%;
 }
 
+.report-export {
+  margin-top: .75rem;
+  text-align: center;
+}
+
+.report-chart {
+  width: 100%;
+  max-width: 100%;
+  height: 220px;
+  margin-top: .75rem;
+}
+
+.report-chart-small {
+  height: 180px;
+}
+
 .magazzino-riepilogo {
   margin-top: 1rem;
   text-align: left;

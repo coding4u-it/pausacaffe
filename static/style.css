@@ -293,6 +293,24 @@ body {
   font-size: 1rem;
 }
 
+.form-inline {
+  display: flex;
+  gap: .35rem;
+  align-items: center;
+}
+
+.form-inline input {
+  min-width: 7rem;
+  padding: .45rem;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+}
+
+.form-inline .btn-azione {
+  width: auto;
+  padding: .45rem .65rem;
+}
+
 /* ============================================================
    Area amministratore
    ============================================================ */

@@ -24,7 +24,12 @@ function etichettaTipo(tipo) {
 }
 
 async function apiFetch(url, options = {}) {
-  const res = await fetch(url, options);
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+  const headers = new Headers(options.headers || {});
+  if (options.method && options.method !== 'GET' && csrfToken) {
+    headers.set('X-CSRFToken', csrfToken);
+  }
+  const res = await fetch(url, { ...options, headers });
   if (res.status === 401) {
     window.location.href = `${API_BASE}/login`;
     throw new Error('Non autenticato');
@@ -83,6 +88,9 @@ async function aggiorna() {
 async function segna(tipo) {
   if (IS_ADMIN) return;
 
+  if (btnNormale) btnNormale.disabled = true;
+  if (btnDecaf) btnDecaf.disabled = true;
+
   try {
     const res = await apiFetch(`${API_BASE}/api/coffee`, {
       method: 'POST',
@@ -100,6 +108,8 @@ async function segna(tipo) {
         elErrore.textContent = msg;
         elErrore.hidden = false;
       }
+      if (btnNormale) btnNormale.disabled = false;
+      if (btnDecaf) btnDecaf.disabled = false;
       return;
     }
 
@@ -110,6 +120,8 @@ async function segna(tipo) {
       elErrore.textContent = 'Non sono riuscito a salvare. Riprova.';
       elErrore.hidden = false;
     }
+    if (btnNormale) btnNormale.disabled = false;
+    if (btnDecaf) btnDecaf.disabled = false;
   }
 }
 

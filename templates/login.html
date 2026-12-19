@@ -25,6 +25,7 @@
       {% endif %}
 
       <form method="POST" action="{{ url_for('login') }}" class="form-login">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="text" name="username" placeholder="Username" required autofocus>
         <input type="password" name="password" placeholder="Password" required>
         <button type="submit" class="btn-segna">Entra</button>

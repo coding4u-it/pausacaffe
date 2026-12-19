@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Storico gettoni · PausaCaffè</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=17">
+</head>
+<body>
+  <main class="contenitore">
+    <header class="intestazione">
+      <div class="intestazione-top">
+        <h1>☕ Storico gettoni</h1>
+        <a href="{{ url_for('home') }}" class="logout">Dashboard</a>
+      </div>
+    </header>
+
+    <section class="card admin">
+      <div class="tabella-wrap">
+        <table class="tabella-utenti">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Utente</th>
+              <th>Movimento</th>
+              <th>Tipo</th>
+              <th>Nota</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for movement in movements %}
+            <tr>
+              <td>{{ movement.created_label }}</td>
+              <td>{{ movement.username or "Utente rimosso" }}</td>
+              <td>{{ movement.amount if movement.amount >= 0 else movement.amount }}</td>
+              <td>{{ movement.event_type }}</td>
+              <td>{{ movement.note or "–" }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="vuoto">Nessun movimento registrato.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

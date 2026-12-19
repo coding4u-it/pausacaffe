@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>PausaCaffè</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=5">
 </head>
@@ -32,6 +33,7 @@
           <summary>Carico magazzino</summary>
 
           <form method="POST" action="{{ url_for('admin_stock_load') }}" class="form-magazzino">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-row-two">
               <label>
                 Data
@@ -166,16 +168,56 @@
         <div class="admin-links">
           <a class="btn-segna" href="{{ url_for('admin_users') }}">Gestione utenti</a>
           <a class="btn-segna" href="{{ url_for('admin_report') }}">Report </a>
+          <a class="btn-segna" href="{{ url_for('admin_token_history') }}">Storico gettoni</a>
         </div>
         <p class="admin-nota">Registrazione nuovi utenti:
           <strong>{{ "Aperta" if registration_enabled else "Chiusa" }}</strong>
         </p>
         <form method="POST" action="{{ url_for('admin_toggle_registration') }}" class="form-login">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="enabled" value="{{ '0' if registration_enabled else '1' }}">
           <button type="submit" class="btn-segna">
             {{ "Disabilita registrazione" if registration_enabled else "Abilita registrazione" }}
           </button>
         </form>
+      </section>
+
+      <section class="card admin">
+        <h3>Ultime erogazioni</h3>
+        <div class="tabella-wrap">
+          <table class="tabella-utenti">
+            <thead>
+              <tr>
+                <th>Utente</th>
+                <th>Tipo</th>
+                <th>Data</th>
+                <th>Azioni</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for coffee in recent_coffees %}
+              <tr>
+                <td>{{ coffee.username or "Utente rimosso" }}</td>
+                <td>{{ "Normale" if coffee.kind == "normale" else "Dek" }}</td>
+                <td>{{ coffee.created_label }}</td>
+                <td>
+                  {% if coffee.voided_at %}
+                    <span class="nota">Annullata</span>
+                  {% else %}
+                    <form method="POST" action="{{ url_for('admin_void_coffee', coffee_id=coffee.id) }}" class="form-inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="text" name="reason" placeholder="Motivo" aria-label="Motivo annullamento">
+                      <button type="submit" class="btn-segna btn-azione">Annulla</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="vuoto">Nessuna erogazione.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
       </section>
 
     {% else %}

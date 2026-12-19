@@ -43,6 +43,7 @@
               <td class="centro">{{ u.total_n }} – {{ u.total_d }}</td>
               <td class="centro">
                 <form method="POST" action="{{ url_for('admin_set_tokens') }}" class="form-tokens" id="form-{{ u.id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="user_id" value="{{ u.id }}">
                   <input type="number" name="tokens" value="{{ u.tokens }}" min="0" required>
                 </form>

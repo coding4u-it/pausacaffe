@@ -16,6 +16,8 @@ Applicazione web Flask per la gestione della pausa caffè in ufficio: autenticaz
 ### Amministratore
 - **Registrazione utenti controllata**: apertura/chiusura della registrazione pubblica da dashboard.
 - **Gestione utenti**: assegnazione gettoni (impostazione saldo o aggiunta), visualizzazione totale caffè erogati per utente e riga totali.
+- **Annullamento erogazioni**: rimborso atomico di 1 gettone e registrazione del motivo.
+- **Storico gettoni**: movimenti assegnati, impostati e rimborsati con data e nota.
 - **Carico magazzino**: inserimento di data, tipo caffè (Normale/Dek), quantità e importo totale; calcolo automatico del **costo per caffè**.
 - **Riepilogo magazzino di oggi**: tabella con caricati, costo/caffè, erogati e costo di vendita (0,50 €/caffè).
 - **Giacenza magazzino**: residuo attuale per tipo, caricati, erogati, costo d'acquisto e costo di vendita degli erogati.
@@ -48,3 +50,17 @@ pausacaffe/
 │   ├── admin_users.html   # Gestione utenti e gettoni
 │   └── admin_report.html  # Report giornaliero
 └── README.md
+
+## Configurazione
+
+1. Copiare `.env.example` in `.env`.
+2. Impostare una chiave segreta lunga e casuale:
+
+   ```sh
+   python -c "import secrets; print(secrets.token_hex(32))"
+   ```
+
+3. Configurare MariaDB/MySQL e l'account iniziale amministratore.
+4. In produzione impostare `PAUSACAFFE_HTTPS=1` e `PAUSACAFFE_URL_SCHEME=https`.
+
+Il primo accesso dell'amministratore creato automaticamente richiede il cambio password.

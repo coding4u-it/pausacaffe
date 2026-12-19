@@ -7,7 +7,7 @@ import sys
 
 from flask import (
     Flask, jsonify, request, render_template, redirect,
-    url_for, abort, flash
+    url_for, abort, flash, session
 )
 from flask_login import (
     LoginManager, UserMixin, login_user,
@@ -16,6 +16,7 @@ from flask_login import (
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
 import pymysql
+import secrets
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
@@ -41,9 +42,13 @@ app = Flask(__name__)
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_port=1)
-app.config["PREFERRED_URL_SCHEME"] = "https"
-app.config["SESSION_COOKIE_SECURE"] = os.getenv("PAUSACAFFE_HTTPS", "1") == "1"
-app.config["SECRET_KEY"] = "pausacaffe-secret-key-fissa-2026-xyz"
+secret_key = os.getenv("PAUSACAFFE_SECRET_KEY") or os.getenv("SECRET_KEY")
+if not secret_key:
+    raise RuntimeError("Chiave sessione mancante: imposta PAUSACAFFE_SECRET_KEY nel file .env")
+
+app.config["PREFERRED_URL_SCHEME"] = os.getenv("PAUSACAFFE_URL_SCHEME", "http")
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("PAUSACAFFE_HTTPS", "0") == "1"
+app.config["SECRET_KEY"] = secret_key
 app.config["SESSION_COOKIE_NAME"] = "pausacaffe_session_v2"
 app.config["SESSION_COOKIE_PATH"] = "/"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -54,14 +59,43 @@ login_manager.login_view = "login"
 login_manager.session_protection = None
 login_manager.init_app(app)
 
+def get_csrf_token():
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+app.jinja_env.globals["csrf_token"] = get_csrf_token
+
+@app.before_request
+def protect_post_requests():
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+
+    supplied = request.form.get("csrf_token") or request.headers.get("X-CSRFToken")
+    if not supplied or not secrets.compare_digest(supplied, get_csrf_token()):
+        abort(400, description="Richiesta non valida")
+    return None
+
+@app.before_request
+def force_password_change():
+    if (
+        current_user.is_authenticated
+        and getattr(current_user, "must_change_password", False)
+        and request.endpoint not in ("change_password", "logout", "static")
+    ):
+        return redirect(url_for("change_password"))
+
 class User(UserMixin):
-    def __init__(self, id, username, password_hash, active=True, is_admin=False, tokens=0):
+    def __init__(self, id, username, password_hash, active=True, is_admin=False, tokens=0, must_change_password=False):
         self.id = str(id)
         self.username = username
         self.password_hash = password_hash
         self._active = bool(active)
         self.is_admin = bool(is_admin)
         self.tokens = int(tokens or 0)
+        self.must_change_password = bool(must_change_password)
 
     def get_id(self):
         return self.id
@@ -76,7 +110,7 @@ def load_user(user_id):
         with connect_db() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, username, password_hash, is_active, is_admin, tokens "
+                    "SELECT id, username, password_hash, is_active, is_admin, tokens, must_change_password "
                     "FROM users WHERE id = %s",
                     (user_id,),
                 )
@@ -85,7 +119,7 @@ def load_user(user_id):
             return None
         return User(
             row["id"], row["username"], row["password_hash"],
-            row["is_active"], row["is_admin"], row["tokens"]
+            row["is_active"], row["is_admin"], row["tokens"], row["must_change_password"]
         )
     except Exception as e:
         print(f"load_user error: {e}", file=sys.stderr, flush=True)
@@ -145,6 +179,7 @@ with connect_db() as conn:
         for col, ddl in (
             ("is_admin", "ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active"),
             ("tokens", "ALTER TABLE users ADD COLUMN tokens INT NOT NULL DEFAULT 0 AFTER is_admin"),
+            ("must_change_password", "ALTER TABLE users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER tokens"),
         ):
             cur.execute(f"SHOW COLUMNS FROM users LIKE '{col}'")
             if not cur.fetchone():
@@ -154,6 +189,15 @@ with connect_db() as conn:
         if not cur.fetchone():
             cur.execute("ALTER TABLE coffees ADD COLUMN user_id INT NULL AFTER kind")
             cur.execute("ALTER TABLE coffees ADD INDEX idx_coffees_user_id (user_id)")
+
+        for col, ddl in (
+            ("voided_at", "ALTER TABLE coffees ADD COLUMN voided_at DATETIME NULL AFTER created_at"),
+            ("voided_by", "ALTER TABLE coffees ADD COLUMN voided_by INT NULL AFTER voided_at"),
+            ("void_reason", "ALTER TABLE coffees ADD COLUMN void_reason VARCHAR(255) NULL AFTER voided_by"),
+        ):
+            cur.execute(f"SHOW COLUMNS FROM coffees LIKE '{col}'")
+            if not cur.fetchone():
+                cur.execute(ddl)
 
         cur.execute("""
             CREATE TABLE IF NOT EXISTS settings (
@@ -196,9 +240,15 @@ with connect_db() as conn:
             "VALUES ('registration_enabled', '0')"
         )
 
+        cur.execute("SHOW COLUMNS FROM token_grants LIKE 'event_type'")
+        if not cur.fetchone():
+            cur.execute(
+                "ALTER TABLE token_grants ADD COLUMN event_type VARCHAR(16) "
+                "NOT NULL DEFAULT 'grant' AFTER amount"
+            )
+
         admin_env = os.getenv("ADMIN_USER") or "admin"
         cur.execute("UPDATE users SET is_admin = 1 WHERE username = %s", (admin_env,))
-        cur.execute("UPDATE users SET tokens = 0 WHERE is_admin = 1")
 
         cur.execute("SELECT COUNT(*) AS c FROM users")
         users_count = cur.fetchone()["c"]
@@ -206,8 +256,8 @@ with connect_db() as conn:
 
         if users_count == 0 and admin_env and admin_pass:
             cur.execute(
-                "INSERT INTO users (username, password_hash, is_active, is_admin, tokens) "
-                "VALUES (%s, %s, 1, 1, 0)",
+                "INSERT INTO users (username, password_hash, is_active, is_admin, tokens, must_change_password) "
+                "VALUES (%s, %s, 1, 1, 0, 1)",
                 (admin_env, generate_password_hash(admin_pass, method="pbkdf2:sha256")),
             )
             print(f"Creato utente iniziale '{admin_env}' da .env", file=sys.stderr, flush=True)
@@ -252,7 +302,8 @@ def get_period_stats(start_utc: str, end_utc: str):
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT COALESCE(SUM(amount),0) AS g FROM token_grants "
-                "WHERE amount > 0 AND created_at >= %s AND created_at < %s",
+                "WHERE event_type = 'grant' AND amount > 0 "
+                "AND created_at >= %s AND created_at < %s",
                 (start_utc, end_utc),
             )
             granted = int(cur.fetchone()["g"] or 0)
@@ -262,7 +313,8 @@ def get_period_stats(start_utc: str, end_utc: str):
                 "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
                 "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc, "
                 "  COUNT(*) AS tot "
-                "FROM coffees WHERE created_at >= %s AND created_at < %s",
+                "FROM coffees WHERE voided_at IS NULL "
+                "AND created_at >= %s AND created_at < %s",
                 (start_utc, end_utc),
             )
             row = cur.fetchone() or {}
@@ -297,7 +349,8 @@ def get_day_stats(d: date_cls):
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT COALESCE(SUM(amount),0) AS g FROM token_grants "
-                "WHERE amount > 0 AND created_at >= %s AND created_at < %s",
+                "WHERE event_type = 'grant' AND amount > 0 "
+                "AND created_at >= %s AND created_at < %s",
                 (start, end),
             )
             granted = int(cur.fetchone()["g"] or 0)
@@ -307,7 +360,8 @@ def get_day_stats(d: date_cls):
                 "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
                 "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc, "
                 "  COUNT(*) AS tot "
-                "FROM coffees WHERE created_at >= %s AND created_at < %s",
+                "FROM coffees WHERE voided_at IS NULL "
+                "AND created_at >= %s AND created_at < %s",
                 (start, end),
             )
             row = cur.fetchone() or {}
@@ -349,7 +403,7 @@ def login():
             with connect_db() as conn:
                 with conn.cursor() as cur:
                     cur.execute(
-                        "SELECT id, username, password_hash, is_active, is_admin, tokens "
+                        "SELECT id, username, password_hash, is_active, is_admin, tokens, must_change_password "
                         "FROM users WHERE username = %s",
                         (username,),
                     )
@@ -360,7 +414,7 @@ def login():
         if row and row["is_active"] and check_password_hash(row["password_hash"], password):
             user = User(
                 row["id"], row["username"], row["password_hash"],
-                row["is_active"], row["is_admin"], row["tokens"]
+                row["is_active"], row["is_admin"], row["tokens"], row["must_change_password"]
             )
             login_user(user, remember=True)
             return redirect(url_for("home"))
@@ -424,6 +478,39 @@ def logout():
     logout_user()
     return redirect(url_for("login"))
 
+@app.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    errore = None
+    if request.method == "POST":
+        current_password = request.form.get("current_password", "")
+        password = request.form.get("password", "")
+        password2 = request.form.get("password2", "")
+
+        if not check_password_hash(current_user.password_hash, current_password):
+            errore = "Password attuale errata"
+        elif len(password) < 10:
+            errore = "La nuova password deve avere almeno 10 caratteri"
+        elif password != password2:
+            errore = "Le nuove password non coincidono"
+        elif password == current_password:
+            errore = "La nuova password deve essere diversa dalla password attuale"
+        else:
+            password_hash = generate_password_hash(password, method="pbkdf2:sha256")
+            with connect_db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "UPDATE users SET password_hash = %s, must_change_password = 0 "
+                        "WHERE id = %s",
+                        (password_hash, current_user.id),
+                    )
+            current_user.password_hash = password_hash
+            current_user.must_change_password = False
+            flash("Password aggiornata.")
+            return redirect(url_for("home"))
+
+    return render_template("change_password.html", errore=errore)
+
 def get_stock_stats(d: date_cls):
     start, end = day_window_utc(d)
 
@@ -441,7 +528,8 @@ def get_stock_stats(d: date_cls):
                 "SELECT "
                 "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
                 "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
-                "FROM coffees WHERE created_at >= %s AND created_at < %s",
+                "FROM coffees WHERE voided_at IS NULL "
+                "AND created_at >= %s AND created_at < %s",
                 (start, end),
             )
             row = cur.fetchone() or {}
@@ -479,7 +567,7 @@ def get_stock_totals():
                 "SELECT "
                 "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
                 "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
-                "FROM coffees"
+                "FROM coffees WHERE voided_at IS NULL"
             )
             row = cur.fetchone() or {}
             served_n = int(row.get("n") or 0)
@@ -520,7 +608,8 @@ def home():
                 cur.execute(
                     "SELECT user_id, COALESCE(SUM(amount),0) AS g "
                     "FROM token_grants "
-                    "WHERE amount > 0 AND created_at >= %s AND created_at < %s "
+                    "WHERE event_type = 'grant' AND amount > 0 "
+                    "AND created_at >= %s AND created_at < %s "
                     "GROUP BY user_id",
                     (start, end),
                 )
@@ -529,11 +618,20 @@ def home():
                 cur.execute(
                     "SELECT user_id, COUNT(*) AS s "
                     "FROM coffees "
-                    "WHERE created_at >= %s AND created_at < %s "
+                    "WHERE voided_at IS NULL "
+                    "AND created_at >= %s AND created_at < %s "
                     "GROUP BY user_id",
                     (start, end),
                 )
                 spent_today = {r["user_id"]: int(r["s"] or 0) for r in cur.fetchall()}
+
+                cur.execute(
+                    "SELECT c.id, c.kind, c.created_at, c.voided_at, u.username "
+                    "FROM coffees c "
+                    "LEFT JOIN users u ON u.id = c.user_id "
+                    "ORDER BY c.id DESC LIMIT 10"
+                )
+                recent_coffees = cur.fetchall()
 
         users_table = []
         tot_tokens = tot_granted = tot_spent = 0
@@ -555,6 +653,12 @@ def home():
         stock_today = get_stock_stats(today)
         stock_all = get_stock_totals()
 
+        for coffee in recent_coffees:
+            created = coffee["created_at"]
+            if isinstance(created, str):
+                created = datetime.strptime(created, "%Y-%m-%d %H:%M:%S")
+            coffee["created_label"] = created.replace(tzinfo=timezone.utc).astimezone(TZ).strftime("%d/%m %H:%M")
+
         return render_template(
             "index.html",
             is_admin=True,
@@ -568,6 +672,7 @@ def home():
             stock_today=stock_today,
             stock_all=stock_all,
             today_iso=today.isoformat(),
+            recent_coffees=recent_coffees,
         )
 
     # Dashboard utente normale
@@ -608,7 +713,7 @@ def admin_users():
                 "SELECT user_id, "
                 "  SUM(CASE WHEN kind='normale' THEN 1 ELSE 0 END) AS n, "
                 "  SUM(CASE WHEN kind='decaffeinato' THEN 1 ELSE 0 END) AS dc "
-                "FROM coffees GROUP BY user_id"
+                "FROM coffees WHERE voided_at IS NULL GROUP BY user_id"
             )
             total_map = {
                 r["user_id"]: (int(r["n"] or 0), int(r["dc"] or 0))
@@ -676,12 +781,99 @@ def admin_set_tokens():
 
             cur.execute("UPDATE users SET tokens = %s WHERE id = %s", (new_val, user_id))
             cur.execute(
-                "INSERT INTO token_grants (user_id, amount, note) VALUES (%s, %s, %s)",
+                "INSERT INTO token_grants (user_id, amount, event_type, note) "
+                "VALUES (%s, %s, 'grant', %s)",
                 (user_id, delta, note),
             )
 
     flash(f"Gettoni aggiornati: {new_val} per l'utente ID {user_id}")
     return redirect(url_for("admin_users"))
+
+# --- Admin: annullamento e storico ---
+@app.post("/admin/coffees/<int:coffee_id>/void")
+@login_required
+def admin_void_coffee(coffee_id):
+    if not current_user.is_admin:
+        abort(403)
+
+    reason = request.form.get("reason", "").strip()[:255]
+    if not reason:
+        reason = "Annullamento erogazione"
+
+    conn = connect_db()
+    try:
+        conn.autocommit(False)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, user_id, voided_at "
+                "FROM coffees WHERE id = %s FOR UPDATE",
+                (coffee_id,),
+            )
+            coffee = cur.fetchone()
+            if not coffee:
+                conn.rollback()
+                flash("Erogazione non trovata")
+                return redirect(url_for("home"))
+            if coffee["voided_at"]:
+                conn.rollback()
+                flash("Erogazione già annullata")
+                return redirect(url_for("home"))
+            if not coffee["user_id"]:
+                conn.rollback()
+                flash("Erogazione senza utente associato")
+                return redirect(url_for("home"))
+
+            cur.execute(
+                "UPDATE coffees SET voided_at = %s, voided_by = %s, void_reason = %s "
+                "WHERE id = %s",
+                (datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                 current_user.id, reason, coffee_id),
+            )
+            cur.execute(
+                "UPDATE users SET tokens = tokens + 1 WHERE id = %s",
+                (coffee["user_id"],),
+            )
+            cur.execute(
+                "INSERT INTO token_grants "
+                "(user_id, amount, event_type, note) "
+                "VALUES (%s, 1, 'void', %s)",
+                (coffee["user_id"], reason),
+            )
+        conn.commit()
+        flash("Erogazione annullata e gettone rimborsato.")
+    except Exception as e:
+        conn.rollback()
+        print(f"void coffee error: {e}", file=sys.stderr, flush=True)
+        flash("Errore durante l'annullamento")
+    finally:
+        conn.close()
+
+    return redirect(url_for("home"))
+
+@app.get("/admin/token-history")
+@login_required
+def admin_token_history():
+    if not current_user.is_admin:
+        abort(403)
+
+    with connect_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT g.id, g.amount, g.event_type, g.note, g.created_at, "
+                "u.username "
+                "FROM token_grants g "
+                "LEFT JOIN users u ON u.id = g.user_id "
+                "ORDER BY g.created_at DESC, g.id DESC LIMIT 200"
+            )
+            movements = cur.fetchall()
+
+    for movement in movements:
+        created = movement["created_at"]
+        if isinstance(created, str):
+            created = datetime.strptime(created, "%Y-%m-%d %H:%M:%S")
+        movement["created_label"] = created.replace(tzinfo=timezone.utc).astimezone(TZ).strftime("%d/%m/%Y %H:%M")
+
+    return render_template("admin_token_history.html", movements=movements)
 
 # --- Admin: report generale ---
 @app.get("/admin/report")
@@ -779,7 +971,8 @@ def summary():
                     SUM(CASE WHEN kind = 'normale' THEN 1 ELSE 0 END) AS normal,
                     SUM(CASE WHEN kind = 'decaffeinato' THEN 1 ELSE 0 END) AS decaf
                 FROM coffees
-                WHERE created_at >= %s AND created_at < %s
+                WHERE voided_at IS NULL
+                  AND created_at >= %s AND created_at < %s
             """, (start, end))
             row = cur.fetchone()
             normal = (row["normal"] or 0) if row else 0
@@ -789,7 +982,8 @@ def summary():
                 SELECT c.kind, c.created_at, u.username
                 FROM coffees c
                 LEFT JOIN users u ON u.id = c.user_id
-                WHERE c.created_at >= %s AND c.created_at < %s
+                WHERE c.voided_at IS NULL
+                  AND c.created_at >= %s AND c.created_at < %s
                 ORDER BY c.id DESC
                 LIMIT 8
             """, (start, end))
